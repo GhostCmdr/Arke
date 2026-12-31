@@ -1904,7 +1904,7 @@ fn native_popup(
 // AttachThreadInput is missing from the windows crate's metadata (removed at some point), so it
 // is declared here as winuser.h has it.
 #[link(name = "user32")]
-extern "system" {
+unsafe extern "system" {
     fn AttachThreadInput(idattach: u32, idattachto: u32, fattach: i32) -> i32;
 }
 
