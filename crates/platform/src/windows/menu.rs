@@ -57,16 +57,16 @@ use windows::Win32::UI::Shell::{
     ILFree, IShellExtInit, IShellFolder, IShellItemArray, SHBindToParent,
     SHCreateShellItemArrayFromIDLists, SHGetDesktopFolder, SHParseDisplayName,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::AttachThreadInput;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
-    GetForegroundWindow, GetMenuItemCount, GetMenuItemInfoW, GetWindowThreadProcessId, HMENU,
-    IsMenu, IsWindow, MENUITEMINFOW, MFS_CHECKED, MFS_DEFAULT, MFS_DISABLED, MFT_BITMAP,
-    MFT_OWNERDRAW, MFT_SEPARATOR, MIIM_BITMAP, MIIM_CHECKMARKS, MIIM_FTYPE, MIIM_ID, MIIM_STATE,
-    MIIM_STRING, MIIM_SUBMENU, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
-    PeekMessageW, QS_ALLINPUT, RegisterClassW, SW_SHOWNORMAL, SetForegroundWindow,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WINDOW_EX_STYLE,
-    WM_DRAWITEM, WM_INITMENUPOPUP, WM_MEASUREITEM, WM_MENUCHAR, WNDCLASSW, WS_POPUP,
+    AttachThreadInput, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
+    DispatchMessageW, GetForegroundWindow, GetMenuItemCount, GetMenuItemInfoW,
+    GetWindowThreadProcessId, HMENU, IsMenu, IsWindow, MENUITEMINFOW, MFS_CHECKED, MFS_DEFAULT,
+    MFS_DISABLED, MFT_BITMAP, MFT_OWNERDRAW, MFT_SEPARATOR, MIIM_BITMAP, MIIM_CHECKMARKS,
+    MIIM_FTYPE, MIIM_ID, MIIM_STATE, MIIM_STRING, MIIM_SUBMENU, MSG, MWMO_INPUTAVAILABLE,
+    MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, QS_ALLINPUT, RegisterClassW,
+    SW_SHOWNORMAL, SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
+    TranslateMessage, WINDOW_EX_STYLE, WM_DRAWITEM, WM_INITMENUPOPUP, WM_MEASUREITEM,
+    WM_MENUCHAR, WNDCLASSW, WS_POPUP,
 };
 use windows::core::{Interface, Owned, PCSTR, PCWSTR, PSTR, PWSTR, w};
 
@@ -1913,9 +1913,11 @@ fn run_native_popup(
     // taking the foreground allowed, without which the menu closes at once.
     let foreground = unsafe { GetForegroundWindow() };
     let here = unsafe { GetWindowThreadProcessId(owner_window, None) };
-    let there = foreground
-        .map(|fg| unsafe { GetWindowThreadProcessId(fg, None) })
-        .unwrap_or(0);
+    let there = if foreground.0.is_null() {
+        0
+    } else {
+        unsafe { GetWindowThreadProcessId(foreground, None) }
+    };
     let attached = there != 0 && there != here;
     if attached {
         // SAFETY: the ids are of live threads; detached again before returning.
@@ -1932,7 +1934,7 @@ fn run_native_popup(
             TPM_RETURNCMD | TPM_RIGHTBUTTON,
             x,
             y,
-            0,
+            Some(0),
             owner_window,
             None,
         )
