@@ -58,15 +58,14 @@ use windows::Win32::UI::Shell::{
     SHCreateShellItemArrayFromIDLists, SHGetDesktopFolder, SHParseDisplayName,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AttachThreadInput, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
-    DispatchMessageW, GetForegroundWindow, GetMenuItemCount, GetMenuItemInfoW,
-    GetWindowThreadProcessId, HMENU, IsMenu, IsWindow, MENUITEMINFOW, MFS_CHECKED, MFS_DEFAULT,
-    MFS_DISABLED, MFT_BITMAP, MFT_OWNERDRAW, MFT_SEPARATOR, MIIM_BITMAP, MIIM_CHECKMARKS,
-    MIIM_FTYPE, MIIM_ID, MIIM_STATE, MIIM_STRING, MIIM_SUBMENU, MSG, MWMO_INPUTAVAILABLE,
-    MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, QS_ALLINPUT, RegisterClassW,
-    SW_SHOWNORMAL, SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
-    TranslateMessage, WINDOW_EX_STYLE, WM_DRAWITEM, WM_INITMENUPOPUP, WM_MEASUREITEM,
-    WM_MENUCHAR, WNDCLASSW, WS_POPUP,
+    CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
+    GetForegroundWindow, GetMenuItemCount, GetMenuItemInfoW, GetWindowThreadProcessId, HMENU,
+    IsMenu, IsWindow, MENUITEMINFOW, MFS_CHECKED, MFS_DEFAULT, MFS_DISABLED, MFT_BITMAP,
+    MFT_OWNERDRAW, MFT_SEPARATOR, MIIM_BITMAP, MIIM_CHECKMARKS, MIIM_FTYPE, MIIM_ID, MIIM_STATE,
+    MIIM_STRING, MIIM_SUBMENU, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
+    PeekMessageW, QS_ALLINPUT, RegisterClassW, SW_SHOWNORMAL, SetForegroundWindow,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WINDOW_EX_STYLE,
+    WM_DRAWITEM, WM_INITMENUPOPUP, WM_MEASUREITEM, WM_MENUCHAR, WNDCLASSW, WS_POPUP,
 };
 use windows::core::{Interface, Owned, PCSTR, PCWSTR, PSTR, PWSTR, w};
 
@@ -1901,6 +1900,14 @@ fn native_popup(
 
 /// [`TrackPopupMenu`] on `hmenu`, already filled by `QueryContextMenu`, then the command picked
 /// in it. The session must be this thread's current one, for the owner window's forwarding.
+///
+// AttachThreadInput is missing from the windows crate's metadata (removed at some point), so it
+// is declared here as winuser.h has it.
+#[link(name = "user32")]
+extern "system" {
+    fn AttachThreadInput(idattach: u32, idattachto: u32, fattach: i32) -> i32;
+}
+
 fn run_native_popup(
     hmenu: HMENU,
     at: (i32, i32),
@@ -1921,7 +1928,7 @@ fn run_native_popup(
     let attached = there != 0 && there != here;
     if attached {
         // SAFETY: the ids are of live threads; detached again before returning.
-        let _ = unsafe { AttachThreadInput(there, here, true) };
+        let _ = unsafe { AttachThreadInput(there, here, 1) };
     }
     // Ignored: failing keeps the foreground as it is; the menu may close at once then.
     let _ = unsafe { SetForegroundWindow(owner_window) };
@@ -1941,7 +1948,7 @@ fn run_native_popup(
     };
     if attached {
         // SAFETY: as above.
-        let _ = unsafe { AttachThreadInput(there, here, false) };
+        let _ = unsafe { AttachThreadInput(there, here, 0) };
     }
     let id = u32::try_from(picked.0).unwrap_or(0);
     if id == 0 {
