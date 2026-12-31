@@ -367,10 +367,10 @@ scaled!(s_32, 32.);
 
 // List row height (standard density).
 line_box!(h_row, 32.);
-// List row height in compact density: Windows 10 File Explorer's classic row height (25 px at
-// 100%), instead of Windows 11's compact 21 px (#438). The row is the pointer target, as in
-// Explorer; the rename box shrinks to fit it (`LH_TIGHT`).
-line_box!(h_row_compact, 25.);
+// List row height in compact density: Windows 10 File Explorer's row height (measured 21.9 px
+// at 100% scale; 22 px rounds it out), instead of Windows 11's compact 21 px (#438). The row is
+// the pointer target, as in Explorer; the rename box shrinks to fit it (`LH_TIGHT`).
+line_box!(h_row_compact, 22.);
 // Rows a little tighter than standard: split panes (half width), pinned tabs and the column
 // view's parent column, outside compact density.
 line_box!(h_row_tight, 28.);
