@@ -189,7 +189,7 @@ impl Explorer {
         &mut self,
         position: Point<Pixels>,
         window: &mut Window,
-        cx: &mut Context<Self>,
+        _cx: &mut Context<Self>,
     ) -> bool {
         if self.shows_shelf() {
             return false;

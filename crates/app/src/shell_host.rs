@@ -1963,6 +1963,7 @@ pub(crate) fn native_menu(
 ) -> Result<(), ShellError> {
     if !isolated() {
         return crate::platform::context_menu::native_menu(paths, background, extended, at, owner)
+            .map(|_| ())
             .map_err(ShellError::from);
     }
     away::asked();
