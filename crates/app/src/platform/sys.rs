@@ -175,6 +175,11 @@ pub(crate) use super::windows::{
 };
 #[cfg(windows)]
 pub(crate) use super::windows::{connection_metered, shutting_down};
+// Windows' own context menu, shown in the menu host (`shell_host.rs`); nothing on other systems.
+#[cfg(windows)]
+pub(crate) use super::windows::show_native_context_menu;
+#[cfg(not(windows))]
+pub(crate) use super::port::sys::show_native_context_menu;
 
 // Drives
 #[cfg(not(windows))]

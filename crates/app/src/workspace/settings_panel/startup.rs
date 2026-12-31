@@ -301,3 +301,39 @@ pub(super) fn start_menu(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyEle
         }),
     ))
 }
+
+/// Right click opens Windows' own context menu instead of Arke's. Windows only.
+pub(super) fn native_context_menu(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Menu,
+        t!("settings.native_context_menu"),
+        Some(t!("settings.native_context_menu_desc")),
+        switch("native-context-menu", p.s.native_context_menu, |st| {
+            st.native_context_menu = !st.native_context_menu;
+        }),
+    )
+}
+
+/// Opening the Recycle Bin opens Windows' own view instead of Arke's page. Windows only.
+pub(super) fn native_recycle_bin(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Trash,
+        t!("settings.native_recycle_bin"),
+        Some(t!("settings.native_recycle_bin_desc")),
+        switch("native-recycle-bin", p.s.native_recycle_bin, |st| {
+            st.native_recycle_bin = !st.native_recycle_bin;
+        }),
+    )
+}
+
+/// "Properties" opens Windows' own Properties window instead of Arke's. Windows only.
+pub(super) fn native_properties(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Info,
+        t!("settings.native_properties"),
+        Some(t!("settings.native_properties_desc")),
+        switch("native-properties", p.s.native_properties, |st| {
+            st.native_properties = !st.native_properties;
+        }),
+    )
+}

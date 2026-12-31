@@ -6399,6 +6399,30 @@ settings.expand_more_options_desc:
   uk: Елементи від Windows та інших програм розміщуються під лінією в головному меню й додаються в міру читання
   sk: Položky zo systému Windows a iných programov sa zobrazia pod čiarou v hlavnej ponuke a dopĺňajú sa podľa toho, ako sa čítajú
   cs: Položky z Windows a dalších programů se zobrazí pod čárou v hlavní nabídce a doplňují se průběžně, jak se čtou
+settings.native_context_menu:
+  en: Right click opens Windows' own menu
+  zh-TW: 右鍵開啟 Windows 原生選單
+  zh-CN: 右键打开 Windows 原生菜单
+settings.native_context_menu_desc:
+  en: Right click shows the menu Windows itself has, instead of Arke's; Shift still opens Arke's
+  zh-TW: 右鍵改為顯示 Windows 自帶的選單，而非 Arke 的；Shift 仍開 Arke 選單
+  zh-CN: 右键改为显示 Windows 自带的菜单，而非 Arke 的；Shift 仍打开 Arke 菜单
+settings.native_recycle_bin:
+  en: Open the Recycle Bin in Windows
+  zh-TW: 用 Windows 開啟回收桶
+  zh-CN: 用 Windows 打开回收站
+settings.native_recycle_bin_desc:
+  en: Its row opens Windows' own Recycle Bin view, instead of Arke's page
+  zh-TW: 回收桶一列改為開啟 Windows 自帶的回收桶檢視，而非 Arke 的頁面
+  zh-CN: 回收站一栏改为打开 Windows 自带的回收站视图，而非 Arke 的页面
+settings.native_properties:
+  en: Properties opens Windows' own window
+  zh-TW: 屬性開啟 Windows 原生視窗
+  zh-CN: 属性打开 Windows 原生窗口
+settings.native_properties_desc:
+  en: Properties shows the Properties window Windows itself has, instead of Arke's
+  zh-TW: 「屬性」改為顯示 Windows 自帶的內容視窗，而非 Arke 的
+  zh-CN: “属性”改为显示 Windows 自带的属性窗口，而非 Arke 的
 settings.copy_path_style:
   en: Copy path as
   zh-TW: 複製路徑的格式

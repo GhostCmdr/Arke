@@ -703,6 +703,19 @@ impl Explorer {
         if targets.iter().any(|(path, _)| outside(path)) {
             return;
         }
+        // "Properties opens Windows' own window" on: the system's Properties dialog instead.
+        if crate::settings::SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .native_properties
+        {
+            let shell = Arc::clone(&self.services.shell);
+            let paths: Vec<PathBuf> = targets.iter().map(|(p, _)| p.clone()).collect();
+            spawn_thread("properties-native", move || {
+                let _ = shell.show_properties(&paths, None);
+            });
+            return;
+        }
         let services = self.services.clone();
         // Opened once the menu or key press that asked for it is done with this window.
         cx.defer(move |cx| {

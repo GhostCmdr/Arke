@@ -3358,6 +3358,20 @@ pub(crate) fn open_in_explorer(target: &str) -> bool {
     unsafe { ShellExecuteExW(&raw mut info) }.is_ok()
 }
 
+/// Windows' own context menu for `paths` (the folder's empty space when `background`), shown at
+/// `at` (screen coordinates) by the menu host process, as File Explorer shows it; the command
+/// picked there runs, with `owner` parenting the dialogs it may open. Waits until the menu is
+/// closed, so call from a background thread.
+pub(crate) fn show_native_context_menu(
+    paths: &[PathBuf],
+    background: bool,
+    extended: bool,
+    at: (i32, i32),
+    owner: Option<WindowRef>,
+) -> bool {
+    crate::shell_host::native_menu(paths, background, extended, at, owner).is_ok()
+}
+
 /// Brings Arke's window to the foreground when another program owns it, without synthesized key
 /// presses or hooks: a short-lived thread briefly shares input state with the thread that holds the
 /// foreground (and `also`, e.g. the File Explorer window just replaced), which makes

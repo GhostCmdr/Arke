@@ -43,6 +43,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // "Open the Recycle Bin in Windows" on: its row opens Windows' own view instead.
+        if SettingsStore::global(cx).read(cx).settings.native_recycle_bin {
+            crate::platform::sys::open_in_explorer("shell:RecycleBinFolder");
+            return;
+        }
         let existing = self.pages.recycle.as_ref().map(|p| p.owner.clone());
         if self.go_to_page(existing.as_ref(), window, cx) {
             return;

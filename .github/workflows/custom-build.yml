@@ -1,0 +1,25 @@
+name: custom-build
+
+on:
+  push:
+    branches: [custom]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release
+      - name: Publish to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: custom
+          name: custom build
+          files: target/release/arke.exe
+          make_latest: false

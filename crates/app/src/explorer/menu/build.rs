@@ -25,7 +25,7 @@ use super::{
 use crate::assets::Icon;
 use crate::explorer::drop_policy::{Choice, Offers, Transfer};
 use crate::explorer::enter::{as_folder, is_shortcut_file};
-use crate::explorer::{Explorer, PendingDrop, ViewMode};
+use crate::explorer::{Explorer, PendingDrop, ViewMode, spawn_thread};
 use crate::menu_entries::command_def;
 use crate::settings::SettingsStore;
 
@@ -173,8 +173,48 @@ impl Explorer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // "Right click opens Windows' own menu" on: the system's menu instead of Arke's.
+        if SettingsStore::global(cx).read(cx).settings.native_context_menu
+            && self.open_windows_menu(position, window, cx)
+        {
+            return;
+        }
         let extended = window.modifiers().shift;
         self.open_context_menu_with(position, extended, window, cx);
+    }
+
+    /// Windows' own context menu, shown and run by the system (`native_context_menu`). `false`
+    /// when there is nothing to show it for: the shelf, or no folder to ask.
+    fn open_windows_menu(
+        &mut self,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.shows_shelf() {
+            return false;
+        }
+        let targets = self.menu_targets();
+        let background = targets.is_empty();
+        let paths: Vec<PathBuf> = if background {
+            match self.current_path() {
+                Some(folder) => vec![folder.to_path_buf()],
+                None => return false,
+            }
+        } else {
+            targets.iter().map(|(p, _)| p.clone()).collect()
+        };
+        let at = crate::popup::to_screen(window, position);
+        let extended = window.modifiers().shift;
+        let owner = Explorer::owner_from(window);
+        // The menu stays up until the user picks or dismisses it, so it is shown on a thread of
+        // its own, as this window's own menus are made on one.
+        spawn_thread("native-context-menu", move || {
+            crate::platform::sys::show_native_context_menu(
+                &paths, background, extended, at, owner,
+            );
+        });
+        true
     }
 
     fn open_context_menu_with(
@@ -219,6 +259,10 @@ impl Explorer {
     pub(in crate::explorer) fn make_early_menu(&mut self, shift: bool, cx: &mut Context<Self>) {
         if let Some(early) = self.context_menu.early.take() {
             self.drop_early_menu(early);
+        }
+        // Windows' own menu is shown and read by the system; nothing to make ahead here.
+        if SettingsStore::global(cx).read(cx).settings.native_context_menu {
+            return;
         }
         if !self.services.shell.shell_menu_prefetch() {
             return;
@@ -838,24 +882,12 @@ impl Explorer {
         if single && *is_dir {
             entries.push(MenuEntry::Separator);
             if new_in {
-                // One click away here too (#190), above "New", which the keyboard has it in.
+                // One click away here too (#190), above the folder item menu's own rows.
                 entries.push(item(
                     lab("new_folder", t!("menu.new_folder")),
                     None,
                     C::NewFolderIn,
                 ));
-                entries.push(Self::new_submenu(vec![
-                    item(
-                        lab("new_file_in", t!("menu.new_file_in")),
-                        None,
-                        C::NewFileIn,
-                    ),
-                    item(
-                        lab("new_folder_in", t!("menu.new_folder_in")),
-                        None,
-                        C::NewFolderIn,
-                    ),
-                ]));
             }
             entries.push(item(
                 lab("search_folder", t!("menu.search_in_folder")),

@@ -1425,6 +1425,15 @@ pub(crate) struct Settings {
     /// The Windows and other programs' items of the context menu are shown in the main menu,
     /// under a line, instead of inside "More options".
     pub(crate) expand_more_options: bool,
+    /// A right click on items or a folder's empty space opens Windows' own context menu instead
+    /// of Arke's (`explorer/menu/build.rs`).
+    pub(crate) native_context_menu: bool,
+    /// Opening the Recycle Bin (its sidebar row, "Empty Recycle Bin" aside) opens Windows' own
+    /// view instead of Arke's page (`workspace/recycle_page.rs`).
+    pub(crate) native_recycle_bin: bool,
+    /// "Properties" opens Windows' own Properties window instead of Arke's
+    /// (`explorer/menu/commands.rs`).
+    pub(crate) native_properties: bool,
     /// How "Copy path" writes paths: in quotes, as they are, or with forward slashes (#408 #391).
     pub(crate) copy_path_style: CopyPathStyle,
     /// How many rows those items had when last read, by kind of target (`file`, `folder`,
@@ -1645,6 +1654,9 @@ impl Default for Settings {
             menu_pin_seen: std::collections::BTreeMap::new(),
             pin_hint_seen: false,
             expand_more_options: false,
+            native_context_menu: false,
+            native_recycle_bin: false,
+            native_properties: false,
             copy_path_style: CopyPathStyle::default(),
             more_options_rows: std::collections::BTreeMap::new(),
             mft_list: std::collections::BTreeMap::new(),

@@ -1534,6 +1534,33 @@ pub(super) static ROWS: &[Row] = &[
     .windows()
     .holds(on_off!(start_menu)),
     Row::new(
+        (P::Integration, G::WindowsShell, 40),
+        "native-context-menu",
+        "settings.native_context_menu",
+        startup::native_context_menu,
+    )
+    .words(&["context menu", "right click", "windows"])
+    .windows()
+    .holds(on_off!(native_context_menu)),
+    Row::new(
+        (P::Integration, G::WindowsShell, 50),
+        "native-recycle-bin",
+        "settings.native_recycle_bin",
+        startup::native_recycle_bin,
+    )
+    .words(&["recycle bin", "trash", "windows"])
+    .windows()
+    .holds(on_off!(native_recycle_bin)),
+    Row::new(
+        (P::Integration, G::WindowsShell, 60),
+        "native-properties",
+        "settings.native_properties",
+        startup::native_properties,
+    )
+    .words(&["properties", "windows"])
+    .windows()
+    .holds(on_off!(native_properties)),
+    Row::new(
         (P::Integration, G::Programs, 10),
         "external-preview",
         "settings.external_preview",

@@ -337,6 +337,17 @@ pub(crate) fn open_in_explorer(_target: &str) -> bool {
     false
 }
 
+/// Windows' own context menu, shown in the menu host: not supported here.
+pub(crate) fn show_native_context_menu(
+    _paths: &[PathBuf],
+    _background: bool,
+    _extended: bool,
+    _at: (i32, i32),
+    _owner: Option<WindowRef>,
+) -> bool {
+    false
+}
+
 /// Runs `exe` as administrator and waits for it: not supported here.
 #[cfg(not(target_os = "linux"))] // Ported: `linux/sys.rs`.
 pub(crate) fn run_elevated(_exe: &Path, _args: &str) -> io::Result<u32> {

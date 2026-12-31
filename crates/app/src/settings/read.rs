@@ -226,7 +226,8 @@ settings! {
         show_type show_size show_extension show_attributes show_link_target show_dimensions
         show_length show_bitrate decimal_sizes kb_sizes tray_icon
         menu_pin_owners menu_pin_verbs
-        menu_pin_types menu_pin_seen pin_hint_seen expand_more_options more_options_rows mft_list
+        menu_pin_types menu_pin_seen pin_hint_seen expand_more_options native_context_menu
+        native_recycle_bin native_properties more_options_rows mft_list
         shortcuts update_auto update_checked update_dismissed update_route
         redirection_guard_by_policy taskbar_pins_id whats_new_auto whats_new_seen
         whats_new_previewed autostart start_menu start_menu_offered

@@ -245,6 +245,20 @@ enum HostRequest {
         #[serde(default)]
         view: Option<Vec<arke_core::SortKey>>,
     },
+    /// Windows' own context menu for `paths` (a folder's empty space when `background`), shown
+    /// at `at` (screen coordinates) and run there, as File Explorer's is ("Right click opens
+    /// Windows' own menu"). Answered once the menu is closed; the host retires after it, as
+    /// after a command.
+    NativeMenu {
+        id: u64,
+        paths: Vec<PathBuf>,
+        #[serde(default)]
+        background: bool,
+        #[serde(default)]
+        extended: bool,
+        at: (i32, i32),
+        owner: Option<WindowRef>,
+    },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -255,6 +269,8 @@ enum Reply {
         timing: ReadTiming,
     },
     Invoked,
+    /// Windows' own menu ([`HostRequest::NativeMenu`]) was shown and closed.
+    Shown,
     Handlers(Vec<MenuHandler>),
     /// One extension's menu, and how long it took to load and read.
     Part {
@@ -453,6 +469,29 @@ where
                     let opened =
                         crate::platform::context_menu::open_with_app(&path, &app, view.as_deref());
                     host_reply(id, opened.map(Reply::OpenedWith))
+                }
+                HostRequest::NativeMenu {
+                    id,
+                    paths,
+                    background,
+                    extended,
+                    at,
+                    owner,
+                } => {
+                    invoked = true;
+                    send_reply(&HostReply {
+                        id: BEGUN_REPLY,
+                        result: Ok(Reply::Begun),
+                    });
+                    wait_written(&out_tx);
+                    HostReply {
+                        id,
+                        result: crate::platform::context_menu::native_menu(
+                            &paths, background, extended, at, owner,
+                        )
+                        .map(|_| Reply::Shown)
+                        .map_err(|e| e.to_string()),
+                    }
                 }
                 // Told what to warm up with after warming up already: too late to matter.
                 HostRequest::Warm { .. }
@@ -1909,6 +1948,41 @@ pub(crate) fn query(
             .map_err(ShellError::from);
     }
     query_host(paths, background, extended, true)
+}
+
+/// Windows' own context menu for `paths`, shown at `at` (screen coordinates) and run there, as
+/// File Explorer's is. It stays up until the user picks or dismisses it, so this waits for the
+/// menu to close (a command may go on after), on a background thread. In-process, the platform's
+/// own menu thread shows it.
+pub(crate) fn native_menu(
+    paths: &[PathBuf],
+    background: bool,
+    extended: bool,
+    at: (i32, i32),
+    owner: Option<WindowRef>,
+) -> Result<(), ShellError> {
+    if !isolated() {
+        return crate::platform::context_menu::native_menu(paths, background, extended, at, owner)
+            .map_err(ShellError::from);
+    }
+    away::asked();
+    let wait = with_host(|h| {
+        submit(h, |id| HostRequest::NativeMenu {
+            id,
+            paths: paths.to_vec(),
+            background,
+            extended,
+            at,
+            owner,
+        })
+    })?;
+    // The menu is up while the host works on it: no timeout that would kill it, the user is free
+    // to take their time. A gone host means it ended before the menu was shown.
+    match wait.recv() {
+        Ok(Ok(Reply::Shown)) => Ok(()),
+        Ok(Err(e)) => Err(e),
+        Ok(Ok(_)) | Err(flume::RecvError::Disconnected) => Err(ShellError::HostGone),
+    }
 }
 
 /// Reads a whole menu in the host. `retry`: once more if the host was gone before it answered and

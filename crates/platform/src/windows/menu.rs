@@ -57,14 +57,16 @@ use windows::Win32::UI::Shell::{
     ILFree, IShellExtInit, IShellFolder, IShellItemArray, SHBindToParent,
     SHCreateShellItemArrayFromIDLists, SHGetDesktopFolder, SHParseDisplayName,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::AttachThreadInput;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
-    GetMenuItemCount, GetMenuItemInfoW, HMENU, IsMenu, IsWindow, MENUITEMINFOW, MFS_CHECKED,
-    MFS_DEFAULT, MFS_DISABLED, MFT_BITMAP, MFT_OWNERDRAW, MFT_SEPARATOR, MIIM_BITMAP,
-    MIIM_CHECKMARKS, MIIM_FTYPE, MIIM_ID, MIIM_STATE, MIIM_STRING, MIIM_SUBMENU, MSG,
-    MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, QS_ALLINPUT,
-    RegisterClassW, SW_SHOWNORMAL, TranslateMessage, WINDOW_EX_STYLE, WM_DRAWITEM,
-    WM_INITMENUPOPUP, WM_MEASUREITEM, WM_MENUCHAR, WNDCLASSW, WS_POPUP,
+    GetForegroundWindow, GetMenuItemCount, GetMenuItemInfoW, GetWindowThreadProcessId, HMENU,
+    IsMenu, IsWindow, MENUITEMINFOW, MFS_CHECKED, MFS_DEFAULT, MFS_DISABLED, MFT_BITMAP,
+    MFT_OWNERDRAW, MFT_SEPARATOR, MIIM_BITMAP, MIIM_CHECKMARKS, MIIM_FTYPE, MIIM_ID, MIIM_STATE,
+    MIIM_STRING, MIIM_SUBMENU, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
+    PeekMessageW, QS_ALLINPUT, RegisterClassW, SW_SHOWNORMAL, SetForegroundWindow,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WINDOW_EX_STYLE,
+    WM_DRAWITEM, WM_INITMENUPOPUP, WM_MEASUREITEM, WM_MENUCHAR, WNDCLASSW, WS_POPUP,
 };
 use windows::core::{Interface, Owned, PCSTR, PCWSTR, PSTR, PWSTR, w};
 
@@ -151,6 +153,17 @@ enum Request {
         client_point: (i32, i32),
         owner: Option<WindowRef>,
         done: flume::Sender<Result<(), PlatformError>>,
+    },
+    /// Windows' own context menu for `paths`, shown at `at` (screen coordinates) and run there,
+    /// as File Explorer's is: `QueryContextMenu` on this thread, then `TrackPopupMenu`, then the
+    /// command picked in it.
+    NativePopup {
+        paths: Vec<PathBuf>,
+        background: bool,
+        extended: bool,
+        at: (i32, i32),
+        owner: Option<WindowRef>,
+        done: flume::Sender<Result<bool, PlatformError>>,
     },
     Release(u64),
     /// Release a single extension's menu, `thread` being the thread asked: it goes to [`IDLE`]
@@ -723,7 +736,7 @@ struct Lifetime {
 impl Lifetime {
     /// Notes `request`, about to be handled.
     const fn note(&mut self, request: &Request) {
-        if matches!(request, Request::Invoke { .. }) {
+        if matches!(request, Request::Invoke { .. } | Request::NativePopup { .. }) {
             self.ran = true;
         }
     }
@@ -825,6 +838,19 @@ fn handle(request: Request, window: HWND) {
             done,
         } => {
             let _ = done.send(fill_lazy(session, index));
+        }
+        Request::NativePopup {
+            paths,
+            background,
+            extended,
+            at,
+            owner,
+            done,
+        } => {
+            CURRENT.with(|c| c.borrow_mut().take());
+            let _ = done.send(native_popup(
+                &paths, background, extended, at, owner, window,
+            ));
         }
         Request::FlushClipboard(done) => {
             // Ignored: it fails when this thread set no clipboard data, which leaves nothing to
@@ -1789,6 +1815,151 @@ pub fn keyboard_cues_always() -> bool {
         )
     };
     asked.is_ok() && on.as_bool()
+}
+
+/// Windows' own context menu for `paths` (the folder's empty space when `background`), shown at
+/// `at` (screen coordinates) and run there, as File Explorer shows and runs its own. `owner`
+/// parents the dialogs a command may open. Returns whether a command ran. The menu stays up
+/// until the user picks or dismisses it, so call from a background thread.
+pub fn native_menu(
+    paths: &[PathBuf],
+    background: bool,
+    extended: bool,
+    at: (i32, i32),
+    owner: Option<WindowRef>,
+) -> Result<bool, PlatformError> {
+    let thread = menu_thread().ok_or(PlatformError::MenuThreadStart)?;
+    let (done, result) = flume::bounded(1);
+    thread.send(Request::NativePopup {
+        paths: paths.to_vec(),
+        background,
+        extended,
+        at,
+        owner,
+        done,
+    })?;
+    result
+        .recv()
+        .map_err(|_hung_up| PlatformError::MenuThreadNoReply)?
+}
+
+/// [`native_menu`]'s work on the menu thread. The session becomes this thread's current one, so
+/// the owner window forwards the drawing messages of owner-drawn extensions ([`wndproc`]) while
+/// the menu is up; it is let go of after the picked command ran, as [`Request::Invoke`] does.
+fn native_popup(
+    paths: &[PathBuf],
+    background: bool,
+    extended: bool,
+    at: (i32, i32),
+    owner: Option<WindowRef>,
+    owner_window: HWND,
+) -> Result<bool, PlatformError> {
+    if paths.is_empty() {
+        return Ok(false);
+    }
+    let pidls = parse_pidls(paths)?;
+    let menu: IContextMenu = if background {
+        // Folder background: the folder's own view object menu (New, Open in Terminal,
+        // third-party background items), as `build` makes it.
+        // SAFETY: plain COM call on this STA thread.
+        let desktop: IShellFolder = unsafe { SHGetDesktopFolder() }?;
+        // SAFETY: binds from the desktop down to the folder; pidls.0[0] is a valid absolute PIDL.
+        let folder: IShellFolder = unsafe { desktop.BindToObject(pidls.0[0], None) }?;
+        // SAFETY: owner_window is this thread's hidden window.
+        let menu: IContextMenu = unsafe { folder.CreateViewObject(owner_window) }?;
+        set_background_site(&menu, &paths[0]);
+        menu
+    } else {
+        items_object(paths, &pidls.0, owner_window)?
+    };
+    // SAFETY: creates an empty popup menu; the Session calls DestroyMenu.
+    let hmenu = unsafe { CreatePopupMenu() }?;
+    let session = Session {
+        id: NEXT_SESSION.fetch_add(1, Ordering::Relaxed),
+        menu,
+        hmenu,
+        owner: owner_window,
+        pidls,
+        directory: menu_directory(paths, background),
+        lazy: Vec::new(),
+    };
+    // SAFETY: hmenu is valid; command IDs range over 1..=0x7FFF.
+    let hr = unsafe {
+        session
+            .menu
+            .QueryContextMenu(hmenu, 0, 1, 0x7FFF, query_flags(extended))
+    };
+    if hr.is_err() {
+        return Err(windows::core::Error::from(hr).into());
+    }
+    CURRENT.with(|c| *c.borrow_mut() = Some(session));
+    let ran = run_native_popup(hmenu, at, owner, owner_window);
+    // Whatever the outcome, the menu is let go of: it can't be shown again.
+    CURRENT.with(|c| c.borrow_mut().take());
+    ran
+}
+
+/// [`TrackPopupMenu`] on `hmenu`, already filled by `QueryContextMenu`, then the command picked
+/// in it. The session must be this thread's current one, for the owner window's forwarding.
+fn run_native_popup(
+    hmenu: HMENU,
+    at: (i32, i32),
+    owner: Option<WindowRef>,
+    owner_window: HWND,
+) -> Result<bool, PlatformError> {
+    let (x, y) = (at.0, at.1);
+    // The menu is shown by this process, which doesn't own the foreground (Arke's window does,
+    // often in another process): sharing the foreground window's input queue for a moment makes
+    // taking the foreground allowed, without which the menu closes at once.
+    let foreground = unsafe { GetForegroundWindow() };
+    let here = unsafe { GetWindowThreadProcessId(owner_window, None) };
+    let there = foreground
+        .map(|fg| unsafe { GetWindowThreadProcessId(fg, None) })
+        .unwrap_or(0);
+    let attached = there != 0 && there != here;
+    if attached {
+        // SAFETY: the ids are of live threads; detached again before returning.
+        let _ = unsafe { AttachThreadInput(there, here, true) };
+    }
+    // Ignored: failing keeps the foreground as it is; the menu may close at once then.
+    let _ = unsafe { SetForegroundWindow(owner_window) };
+    // SAFETY: hmenu is a valid popup menu; owner_window is this thread's window, and the modal
+    // loop inside pumps this thread's messages. With TPM_RETURNCMD the return is the picked
+    // command's id, 0 for none.
+    let picked = unsafe {
+        TrackPopupMenu(
+            hmenu,
+            TPM_RETURNCMD | TPM_RIGHTBUTTON,
+            x,
+            y,
+            0,
+            owner_window,
+            None,
+        )
+    };
+    if attached {
+        // SAFETY: as above.
+        let _ = unsafe { AttachThreadInput(there, here, false) };
+    }
+    let id = u32::try_from(picked.0).unwrap_or(0);
+    if id == 0 {
+        return Ok(false);
+    }
+    let mut pt = POINT { x, y };
+    let parent = owner.map_or(owner_window, |h| HWND(h.raw() as *mut _));
+    // SAFETY: parent is a live window; pt is a valid in/out pointer.
+    let _ = unsafe { windows::Win32::Graphics::Gdi::ScreenToClient(parent, &raw mut pt) };
+    CURRENT.with(|c| {
+        let current = c.borrow_mut().take();
+        let ran = match &current {
+            Some(s) => invoke_in(s, id, (pt.x, pt.y), owner),
+            None => Err(PlatformError::MenuExpired),
+        };
+        // Kept until here: an extension that crashes as it is released doesn't make the command
+        // look failed (#949).
+        drop(current);
+        ran.map(|()| true)
+    })
 }
 
 fn invoke_in(
