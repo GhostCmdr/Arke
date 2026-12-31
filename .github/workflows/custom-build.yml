@@ -15,8 +15,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build
-        run: cargo build --release
+        shell: pwsh
+        run: |
+          cargo build --release 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish log tail to summary
+        if: failure()
+        shell: pwsh
+        run: |
+          "## Build log (tail)" | Add-Content $env:GITHUB_STEP_SUMMARY
+          '```' | Add-Content $env:GITHUB_STEP_SUMMARY
+          Get-Content build.log -Tail 150 -ErrorAction SilentlyContinue | Add-Content $env:GITHUB_STEP_SUMMARY
+          '```' | Add-Content $env:GITHUB_STEP_SUMMARY
       - name: Publish to release
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: custom
