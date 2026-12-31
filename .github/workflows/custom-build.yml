@@ -27,6 +27,17 @@ jobs:
           '```' | Add-Content $env:GITHUB_STEP_SUMMARY
           Get-Content build.log -Tail 150 -ErrorAction SilentlyContinue | Add-Content $env:GITHUB_STEP_SUMMARY
           '```' | Add-Content $env:GITHUB_STEP_SUMMARY
+      - name: Push build log to custom-log branch
+        if: failure()
+        shell: pwsh
+        run: |
+          git config user.email "ci@ghostcmdr.local"
+          git config user.name "ci-log"
+          New-Item -ItemType Directory -Force -Path log | Out-Null
+          Copy-Item build.log log/build.log
+          git add log/build.log
+          git commit -m "ci: build log for run $env:GITHUB_RUN_ID"
+          git push -f "https://x-access-token:$env:GITHUB_TOKEN@github.com/GhostCmdr/Arke.git" "HEAD:custom-log"
       - name: Publish to release
         if: success()
         uses: softprops/action-gh-release@v2
