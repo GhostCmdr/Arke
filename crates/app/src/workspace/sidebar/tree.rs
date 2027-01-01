@@ -1237,6 +1237,8 @@ impl Sidebar {
         };
         // The places as they are (built-in order), for reordering by a drop.
         let all_places: std::rc::Rc<Vec<Place>> = std::rc::Rc::new(places.to_vec());
+        // A new frame: the next mouse move may move one place again (as `FavoriteDrag::frame`).
+        PLACE_DRAG.with(|d| d.borrow_mut().moved = false);
         for (place, hidden) in shown {
             let row = out.len();
             self.render_device(place, current, out, cx);
@@ -1244,7 +1246,14 @@ impl Sidebar {
             // dragged, outside the layout editor all day long (This PC and Network alike).
             if !editing && belongs(place.kind) && out.len() == row + 1 {
                 if let Some(el) = out.pop() {
-                    out.push(wrap_place_drag(el, place, &all_places));
+                    let wrapped = wrap_place_drag(el, place, &all_places);
+                    // The dragged row is the gap where it will land, as a dragged favorite's
+                    // row is: it is drawn invisible while the drag lasts.
+                    if PLACE_DRAG.with(|d| d.borrow().dragging.as_deref() == Some(place.path.as_path())) {
+                        out.push(gpui::div().invisible().child(wrapped).into_any_element());
+                    } else {
+                        out.push(wrapped);
+                    }
                 }
             }
             if !editing || row >= out.len() {
@@ -2608,8 +2617,26 @@ mod tests {
 }
 
 
-/// A place row being dragged in the sidebar: reordered live as a favorite is dragged (the row
-/// under the pointer makes room at once — no insertion line, no ghost of our own design).
+/// The place drag in flight, as `FavoriteDrag` keeps the favorites' one: the dragged place,
+/// the order as it was when taken (put back when let go nowhere), and whether a move already
+/// ran this frame (one move per mouse move).
+struct PlaceDragState {
+    dragging: Option<std::path::PathBuf>,
+    origin: Option<Vec<std::path::PathBuf>>,
+    moved: bool,
+}
+
+std::thread_local! {
+    static PLACE_DRAG: std::cell::RefCell<PlaceDragState> = const {
+        std::cell::RefCell::new(PlaceDragState {
+            dragging: None,
+            origin: None,
+            moved: false,
+        })
+    };
+}
+
+/// A place row being dragged in the sidebar.
 #[derive(Clone)]
 struct DraggedPlace {
     path: std::path::PathBuf,
@@ -2665,9 +2692,9 @@ impl gpui::Render for PlaceGhost {
     }
 }
 
-/// `el`, a place row, draggable onto the other place rows: as the pointer passes over a row the
-/// place goes there at once (the rows make room, as favorites do when dragged), the order kept
-/// in `Settings::place_order` — the layout editor's own order.
+/// `el`, a place row, draggable as a favorite is: the place moves as soon as the pointer
+/// crosses another row's middle (one move per mouse move), its row the gap where it will land;
+/// let go on a row it stays, let go anywhere else the order goes back to how it was when taken.
 fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>) -> AnyElement {
     use gpui::prelude::*;
     let label: gpui::SharedString = super::display_name(&place.path).into();
@@ -2675,6 +2702,7 @@ fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>)
     let payload = DraggedPlace {
         path: place.path.clone(),
     };
+    let start_path = place.path.clone();
     let ghost_path = place.path.clone();
     let target = place.path.clone();
     let target2 = target.clone();
@@ -2687,19 +2715,27 @@ fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>)
         .id(id)
         .on_drag(payload, move |_, _, _, cx| {
             let (path, label, icon) = (ghost_path.clone(), label.clone(), icon);
+            let origin = SettingsStore::global(cx).read(cx).settings.place_order.clone();
+            PLACE_DRAG.with(|d| {
+                let mut d = d.borrow_mut();
+                d.dragging = Some(start_path.clone());
+                d.origin = Some(origin);
+                d.moved = false;
+            });
             cx.new(|_| PlaceGhost { path, label, icon })
         })
         .on_drag_move(move |e: &gpui::DragMoveEvent<DraggedPlace>, _, cx| {
             if !e.bounds.contains(&e.event.position) {
                 return;
             }
+            let dragging = PLACE_DRAG.with(|d| d.borrow().moved);
+            if dragging {
+                return;
+            }
             let dragged = e.drag(cx).path.clone();
             if dragged == target {
                 return;
             }
-            let below = e.event.position.y > e.bounds.center().y;
-            // Where the two stand now: a row right beside the dragged one flips only when the
-            // pointer is past its middle, or the rows would trade places back and forth.
             let (from, to) = {
                 let s = &SettingsStore::global(cx).read(cx).settings;
                 let order = crate::layout::places::arranged(&all, s);
@@ -2713,22 +2749,80 @@ fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>)
                 };
                 (from, to)
             };
-            if from + 1 == to && !below {
+            // As a favorite's row: it moves once the pointer is past this row's middle, coming
+            // from where the dragged row is.
+            let mid = e.bounds.center().y;
+            let crossed = (from < to && e.event.position.y > mid)
+                || (from > to && e.event.position.y < mid);
+            if !crossed {
                 return;
             }
-            if to + 1 == from && below {
-                return;
-            }
+            let after = from < to;
             let all2 = std::rc::Rc::clone(&all);
-            SettingsStore::global(cx).update(cx, |store, cx| {
+            let moved = SettingsStore::global(cx).update(cx, |store, cx| {
+                let mut done = false;
                 store.update(
                     |s| {
-                        crate::layout::places::move_beside(s, &all2, &dragged, &target2, below);
+                        done = crate::layout::places::move_beside(s, &all2, &dragged, &target2, after);
                     },
                     cx,
-                )
+                );
+                done
             });
+            if moved {
+                PLACE_DRAG.with(|d| d.borrow_mut().moved = true);
+            }
         })
+        .on_drop(move |_dragged: &DraggedPlace, window, _cx| {
+            // Let go on a row: the order is where the moves left it, the drag is over.
+            PLACE_DRAG.with(|d| {
+                let mut d = d.borrow_mut();
+                d.dragging = None;
+                d.origin = None;
+            });
+            window.refresh();
+        })
+        // Let go anywhere else (not on a place row): the order goes back to how it was taken,
+        // as a favorite dropped where nothing takes it does. Deferred, so a drop on a row has
+        // already settled first.
+        .child(
+            gpui::canvas(
+                |_, _, _| {},
+                move |_, _, window, _| {
+                    window.on_mouse_event(
+                        move |e: &gpui::MouseUpEvent, phase, window, cx| {
+                            if phase != gpui::DispatchPhase::Bubble
+                                || e.button != gpui::MouseButton::Left
+                            {
+                                return;
+                            }
+                            let active = PLACE_DRAG.with(|d| d.borrow().dragging.is_some());
+                            if !active {
+                                return;
+                            }
+                            window.defer(cx, |window, cx| {
+                                let origin = PLACE_DRAG.with(|d| {
+                                    let mut d = d.borrow_mut();
+                                    if d.dragging.is_none() {
+                                        return None;
+                                    }
+                                    d.dragging = None;
+                                    d.origin.take()
+                                });
+                                if let Some(origin) = origin {
+                                    SettingsStore::global(cx).update(cx, |store, cx| {
+                                        store.update(|s| s.place_order = origin, cx);
+                                    });
+                                }
+                                window.refresh();
+                            });
+                        },
+                    );
+                },
+            )
+            .absolute()
+            .size_full(),
+        )
         .child(el)
         .into_any_element()
 }

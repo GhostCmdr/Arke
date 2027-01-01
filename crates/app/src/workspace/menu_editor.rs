@@ -507,7 +507,7 @@ impl Render for Lifted {
             div()
                 .debug_selector(move || format!("menu-editor lifted {ix}"))
                 .h(row_h())
-                .px(theme::s_8())
+                .px(metrics().2)
                 .flex()
                 .items_center()
                 .gap(theme::s_8())
@@ -546,8 +546,44 @@ fn menu_w() -> gpui::Pixels {
 }
 
 /// A row's height, as a menu's row is.
+std::thread_local! {
+    /// The right-click menu's sizes the preview draws at, set from Settings as each frame is
+    /// drawn (`set_metrics`): row height, padding above/below and at the sides, the narrowest
+    /// width, and whether rows show their icons — the same numbers the real menu uses.
+    static METRICS: std::cell::Cell<Option<(gpui::Pixels, gpui::Pixels, gpui::Pixels, gpui::Pixels, bool)>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Records the menu metrics from `s`, as the right-click menu computes them, for this frame's
+/// preview.
+fn set_metrics(s: &Settings) {
+    let row = if s.menu_row_h > 0 {
+        theme::scaled_px(f32::from(s.menu_row_h))
+    } else {
+        theme::h_ctl_md()
+    };
+    let pad_y = theme::scaled_px(f32::from(s.menu_pad_y));
+    let pad_x = theme::scaled_px(f32::from(s.menu_pad_x));
+    let min_w = if s.menu_min_w > 0 {
+        theme::scaled_px(f32::from(s.menu_min_w))
+    } else {
+        theme::menu_min_w()
+    };
+    METRICS.with(|m| m.set(Some((row, pad_y, pad_x, min_w, s.menu_icons))));
+}
+
+fn metrics() -> (gpui::Pixels, gpui::Pixels, gpui::Pixels, gpui::Pixels, bool) {
+    METRICS.with(|m| m.get()).unwrap_or((
+        theme::h_ctl_md(),
+        theme::s_4(),
+        theme::s_8(),
+        theme::menu_min_w(),
+        true,
+    ))
+}
+
 fn row_h() -> gpui::Pixels {
-    theme::h_ctl_md()
+    metrics().0
 }
 
 /// The menu settings as one change makes them: the whole layout, the hidden entries and the
@@ -1245,6 +1281,7 @@ pub(super) fn draw(
     cx: &mut Context<SettingsPanel>,
 ) -> Vec<AnyElement> {
     let weak = cx.entity().downgrade();
+    set_metrics(s);
     editor.taken.borrow_mut().clear();
     let shown = menu_sample(editor.kind, s);
     let dragging = cx.has_active_drag();
@@ -1360,6 +1397,7 @@ pub(super) fn preview_stage(
     cx: &mut Context<SettingsPanel>,
 ) -> AnyElement {
     let weak = cx.entity().downgrade();
+    set_metrics(s);
     editor.taken.borrow_mut().clear();
     let shown = menu_sample(editor.kind, s);
     let open = groups::open_in(editor, &shown);
@@ -1640,7 +1678,7 @@ fn menus(
 
 /// How a menu is drawn here, a group too: raised, as menus are.
 fn menu_look(el: Stateful<gpui::Div>) -> Stateful<gpui::Div> {
-    el.py(theme::menu_inset())
+    el.py(metrics().1)
         .flex()
         .flex_col()
         .rounded(theme::r_12())
@@ -1786,7 +1824,7 @@ fn menu_panel(
                 // Wider where the icon row's labels need it, as the menu is; with the place after
                 // the last button (`icon_row`).
                 d.flex_none()
-                    .min_w(menu_w())
+                    .min_w(metrics().3)
                     .max_w(widest_menu() + theme::s_8() + theme::s_2())
             }
         })
