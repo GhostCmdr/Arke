@@ -461,7 +461,8 @@ pub(crate) fn title_slot(search: impl IntoElement, cx: &App) -> AnyElement {
                         if w <= 0. {
                             return;
                         }
-                        let new = (s0 + (f32::from(e.position.x) - x0) / w).clamp(0.2, 0.8);
+                        // The handle is at the box's left edge: moving it left widens the box.
+                        let new = (s0 - (f32::from(e.position.x) - x0) / w).clamp(0.2, 0.8);
                         let now = SettingsStore::try_global(cx)
                             .map(|s| s.read(cx).settings.home_search_share)
                             .unwrap_or(0.);
