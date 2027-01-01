@@ -227,8 +227,8 @@ settings! {
         show_length show_bitrate decimal_sizes kb_sizes tray_icon
         menu_pin_owners menu_pin_verbs
         menu_pin_types menu_pin_seen pin_hint_seen expand_more_options native_context_menu
-        native_recycle_bin native_properties menu_row_h menu_pad_y menu_min_w menu_icons
-        home_search_share more_options_rows mft_list
+        native_recycle_bin native_properties menu_row_h menu_pad_y menu_pad_x menu_min_w menu_icons
+        home_search_share drive_decimals more_options_rows mft_list
         shortcuts update_auto update_checked update_dismissed update_route
         redirection_guard_by_policy taskbar_pins_id whats_new_auto whats_new_seen
         whats_new_previewed autostart start_menu start_menu_offered

@@ -1235,9 +1235,18 @@ impl Sidebar {
                 .filter(|(_, hidden)| editing || !hidden)
                 .collect()
         };
+        // The places as they are (built-in order), for reordering by a drop.
+        let all_places: std::rc::Rc<Vec<Place>> = std::rc::Rc::new(places.to_vec());
         for (place, hidden) in shown {
             let row = out.len();
             self.render_device(place, current, out, cx);
+            // Dragging a place row onto another reorders them, as the favorites above are
+            // dragged, outside the layout editor all day long (This PC and Network alike).
+            if !editing && belongs(place.kind) && out.len() == row + 1 {
+                if let Some(el) = out.pop() {
+                    out.push(wrap_place_drag(el, place, &all_places));
+                }
+            }
             if !editing || row >= out.len() {
                 continue;
             }
@@ -2596,4 +2605,76 @@ mod tests {
         }
         assert_eq!(parse_tree_key("sidebar-home"), None);
     }
+}
+
+
+/// A place row being dragged in the sidebar (the favorites above it have their own drag).
+#[derive(Clone)]
+struct DraggedPlace(std::path::PathBuf);
+
+/// What the pointer carries while a place row is dragged.
+struct PlaceGhost(gpui::SharedString);
+
+impl gpui::Render for PlaceGhost {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        crate::theme::lifted(gpui::div())
+            .px(crate::theme::s_8())
+            .py(crate::theme::s_4())
+            .rounded(crate::theme::r_8())
+            .text_size(crate::theme::fs_12())
+            .text_color(crate::theme::text())
+            .child(self.0.clone())
+    }
+}
+
+/// `el`, a place row, draggable onto another place row: let go, the dragged place goes just
+/// before that one in `Settings::place_order` (the order the layout editor keeps too).
+fn wrap_place_drag(
+    el: AnyElement,
+    place: &Place,
+    all: &std::rc::Rc<Vec<Place>>,
+) -> AnyElement {
+    let label: gpui::SharedString = super::display_name(&place.path).into();
+    let dragged = place.path.clone();
+    let target = place.path.clone();
+    let target2 = target.clone();
+    let all = std::rc::Rc::clone(all);
+    let id = gpui::ElementId::Name(gpui::SharedString::from(format!(
+        "place-drag:{}",
+        place.path.display()
+    )));
+    gpui::div()
+        .id(id)
+        .on_drag(DraggedPlace(dragged), move |_, _, _, cx| {
+            cx.new(|_| PlaceGhost(label.clone()))
+        })
+        .drag_over::<DraggedPlace>(move |style, dragged: &DraggedPlace, _, _| {
+            if dragged.0 == target {
+                style
+            } else {
+                style.border_t_2().border_color(crate::theme::signal())
+            }
+        })
+        .on_drop(move |dragged: &DraggedPlace, _, cx| {
+            if dragged.0 == target2 {
+                return;
+            }
+            let all = std::rc::Rc::clone(&all);
+            let target = target2.clone();
+            let moved = dragged.0.clone();
+            SettingsStore::global(cx).update(cx, |store, cx| {
+                store.update(
+                    |s| {
+                        crate::layout::places::move_beside(s, &all, &moved, &target, false);
+                    },
+                    cx,
+                )
+            });
+        })
+        .child(el)
+        .into_any_element()
 }

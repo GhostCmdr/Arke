@@ -44,6 +44,7 @@ mod home_page;
 mod kept_search;
 mod look;
 mod menu_editor;
+mod menu_style;
 pub(crate) mod menuprefs;
 mod nav;
 mod pages;

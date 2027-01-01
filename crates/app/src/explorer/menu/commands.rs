@@ -306,7 +306,7 @@ impl Explorer {
                 {
                     targets.push((path.to_path_buf(), true));
                 }
-                self.open_properties(targets, cx);
+                self.open_properties(targets, Self::owner_from(window), cx);
             }
             // Windows' "Choose another app" dialog, with "Always", as Explorer opens it.
             C::ChooseApp => {
@@ -698,7 +698,12 @@ impl Explorer {
     /// items on a server, whose menu has no Properties either: the window would walk their folders
     /// and read their pictures, which means downloading them. Of items in an archive it shows what
     /// the archive says (`properties/archived.rs`).
-    pub(crate) fn open_properties(&self, targets: Vec<(PathBuf, bool)>, cx: &mut Context<Self>) {
+    pub(crate) fn open_properties(
+        &self,
+        targets: Vec<(PathBuf, bool)>,
+        owner: Option<crate::shell::WindowRef>,
+        cx: &mut Context<Self>,
+    ) {
         let outside = |path: &PathBuf| off_disk(path) && !in_archive(path);
         if targets.iter().any(|(path, _)| outside(path)) {
             return;
@@ -712,7 +717,7 @@ impl Explorer {
             let shell = Arc::clone(&self.services.shell);
             let paths: Vec<PathBuf> = targets.iter().map(|(p, _)| p.clone()).collect();
             spawn_thread("properties-native", move || {
-                let _ = shell.show_properties(&paths, None);
+                let _ = shell.show_properties(&paths, owner);
             });
             return;
         }

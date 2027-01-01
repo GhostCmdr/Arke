@@ -54,15 +54,14 @@ use crate::shell::KnownFolder;
 use crate::text_input::TextInput;
 use crate::theme;
 
-/// Empty space after the last row (one row) so a fully scrolled list still has room to
-/// right-click for the folder menu, click to deselect, or drop files into the folder. Windows
-/// 10's own list leaves only what its viewport has left, so this is kept to a single row.
+/// Empty space after the last row: none, as Windows 10's own list has it. The list then scrolls
+/// exactly when its items exceed the viewport, like Explorer's, with no blank tail below them.
 ///
 /// It's added as blank trailing list items (see [`tail_items`]), not as bottom padding:
 /// `uniform_list` only draws rows inside its padded area, so padding would leave a blank band at
 /// the bottom of the list at every scroll position, not just after the last row.
 pub(super) fn list_tail() -> gpui::Pixels {
-    crate::theme::scaled_px(24.)
+    px(0.)
 }
 
 /// Number of blank trailing items of height `item` that make up [`list_tail()`]. The row callbacks

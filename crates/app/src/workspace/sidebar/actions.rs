@@ -241,8 +241,9 @@ impl Workspace {
                 });
             }
             SidebarAction::Properties(path, folder) => {
+                let owner = crate::explorer::Explorer::owner_from(window);
                 self.active_view()
-                    .update(cx, |e, cx| e.open_properties(vec![(path, folder)], cx));
+                    .update(cx, |e, cx| e.open_properties(vec![(path, folder)], owner, cx));
             }
             SidebarAction::OpenTerminal(path) => {
                 self.active_view().read(cx).open_terminal(&[(path, true)]);

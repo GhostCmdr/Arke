@@ -16,12 +16,17 @@ use arke_core::path::same;
 
 use super::resolve_by;
 use crate::settings::Settings;
-use crate::shell::Place;
+use crate::shell::{KnownFolder, Place, PlaceKind};
 
 /// `places` in the order arranged.
 pub(crate) fn arranged<'a>(places: &'a [Place], s: &Settings) -> Vec<&'a Place> {
     if s.place_order.is_empty() {
-        return places.iter().collect();
+        // The built-in order: Windows 10's This PC, the user's folders first in its own order
+        // (Videos, Pictures, Documents, Downloads, Music, Desktop), then the profile folder, then
+        // the drives and the other places.
+        let mut sorted: Vec<&Place> = places.iter().collect();
+        sorted.sort_by_key(|p| builtin_rank(&p.kind));
+        return sorted;
     }
     let builtin: Vec<usize> = (0..places.len()).collect();
     let named = s
@@ -32,6 +37,27 @@ pub(crate) fn arranged<'a>(places: &'a [Place], s: &Settings) -> Vec<&'a Place> 
         .into_iter()
         .map(|ix| &places[ix])
         .collect()
+}
+
+/// Where a place goes in the built-in order (lower first): the user's folders as Windows 10's
+/// This PC lists them, the profile folder after them, then local drives, cloud folders, WSL,
+/// phones and network drives.
+fn builtin_rank(kind: &PlaceKind) -> u8 {
+    match kind {
+        PlaceKind::Folder(KnownFolder::Videos) => 10,
+        PlaceKind::Folder(KnownFolder::Pictures) => 20,
+        PlaceKind::Folder(KnownFolder::Documents) => 30,
+        PlaceKind::Folder(KnownFolder::Downloads) => 40,
+        PlaceKind::Folder(KnownFolder::Music) => 50,
+        PlaceKind::Folder(KnownFolder::Desktop) => 60,
+        PlaceKind::Folder(KnownFolder::Profile) => 70,
+        PlaceKind::Folder(_) => 75,
+        PlaceKind::Drive { remote: false, .. } => 80,
+        PlaceKind::Cloud => 85,
+        PlaceKind::Wsl => 90,
+        PlaceKind::Phone => 95,
+        PlaceKind::Drive { remote: true, .. } => 100,
+    }
 }
 
 /// Moves the place at `path` just before the one at `passed`, or just after it (`after`), whatever

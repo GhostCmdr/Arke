@@ -205,6 +205,9 @@ pub(crate) struct SettingsPanel {
     /// Context menu › Customize menu order, while it is open: a page of its own over the Context
     /// menu page (#1431).
     pub(super) menu_editor: Option<super::menu_editor::Editor>,
+    /// Context menu › Customize menu appearance, while it is open: a page of its own over the
+    /// Context menu page.
+    pub(super) menu_style: Option<super::menu_style::StyleEditor>,
     /// About › Updates: the download route (`update_route.rs`).
     route_input: Entity<TextInput>,
     /// The external copy and preview programs' command lines (`external.rs`).
@@ -920,6 +923,7 @@ impl SettingsPanel {
             menu_rows: super::menuprefs::RowKeys::default(),
             own_commands: own_commands::OwnCommands::new(cx),
             menu_editor: None,
+            menu_style: None,
             route_input,
             copy_input,
             preview_input,
@@ -1013,6 +1017,10 @@ impl SettingsPanel {
             self.close_command_form(window, cx);
             return;
         }
+        if self.menu_style.is_some() {
+            self.close_menu_style(window, cx);
+            return;
+        }
         if self.menu_editor.is_some() {
             self.close_menu_editor(window, cx);
             return;
@@ -1040,6 +1048,31 @@ impl SettingsPanel {
     /// Back from the menu order's page to the Context menu page, the keyboard on the page.
     pub(super) fn close_menu_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu_editor = None;
+        self.dropdown = None;
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// Context menu › Customize menu appearance: its page, over the Context menu page.
+    pub(super) fn open_menu_style(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // From the search's results too: the page is Context menu's.
+        if let Some(ix) = PAGES
+            .iter()
+            .position(|p| p.id == registry::PageId::ContextMenu)
+        {
+            self.show_category(ix, cx);
+        }
+        let editor = super::menu_style::StyleEditor::new(cx);
+        window.focus(&editor.page, cx);
+        self.menu_style = Some(editor);
+        self.dropdown = None;
+        self.scroll.set_offset(point(px(0.), px(0.)));
+        cx.notify();
+    }
+
+    /// Back from the appearance page to the Context menu page, the keyboard on the page.
+    pub(super) fn close_menu_style(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu_style = None;
         self.dropdown = None;
         window.focus(&self.focus, cx);
         cx.notify();
@@ -1179,6 +1212,7 @@ impl SettingsPanel {
             self.category = ix;
             self.dropdown = None;
             self.menu_editor = None;
+            self.menu_style = None;
             self.own_commands.leave();
             // "Undo" belongs to the page the reset was done on.
             self.reset_note = None;
@@ -1485,6 +1519,11 @@ impl SettingsPanel {
         let row_menu = self.row_menu_list(&ui);
         if query.is_empty() {
             let def = &PAGES[selected];
+            if let Some(editor) = &self.menu_style
+                && def.id == registry::PageId::ContextMenu
+            {
+                return super::menu_style::draw(editor, s, &ui, cx);
+            }
             if let Some(editor) = &self.menu_editor
                 && def.id == registry::PageId::ContextMenu
             {

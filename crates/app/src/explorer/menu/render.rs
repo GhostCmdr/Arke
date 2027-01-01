@@ -26,24 +26,21 @@ use crate::settings::SettingsStore;
 
 /// The right-click menu's metrics from Settings (0 = the built-in): row height, the panel's
 /// padding above and below the rows, its narrowest width, and whether rows show their icon.
-fn menu_metrics(cx: &mut App) -> (gpui::Pixels, gpui::Pixels, gpui::Pixels, bool) {
+fn menu_metrics(cx: &mut App) -> (gpui::Pixels, gpui::Pixels, gpui::Pixels, gpui::Pixels, bool) {
     let s = &SettingsStore::global(cx).read(cx).settings;
     let row = if s.menu_row_h > 0 {
         theme::scaled_px(f32::from(s.menu_row_h))
     } else {
         theme::h_ctl_sm() + theme::s_4()
     };
-    let pad = if s.menu_pad_y > 0 {
-        theme::scaled_px(f32::from(s.menu_pad_y))
-    } else {
-        theme::s_4()
-    };
+    let pad_y = theme::scaled_px(f32::from(s.menu_pad_y));
+    let pad_x = theme::scaled_px(f32::from(s.menu_pad_x));
     let min_w = if s.menu_min_w > 0 {
         theme::scaled_px(f32::from(s.menu_min_w))
     } else {
         theme::menu_min_w()
     };
-    (row, pad, min_w, s.menu_icons)
+    (row, pad_y, pad_x, min_w, s.menu_icons)
 }
 use crate::shell::Access;
 use crate::theme::{self, UiFont as _};
@@ -514,7 +511,7 @@ impl Explorer {
             .role(gpui::Role::Menu)
             .when(level == 0, |d| d.aria_label(t!("a11y.context_menu")))
             .occlude()
-            .min_w(menu_metrics(cx).2)
+            .min_w(menu_metrics(cx).3)
             .max_w(widest())
             .max_h(max_h)
             .when(tags, |d| d.w(super::tags::width()))
@@ -858,7 +855,7 @@ impl Explorer {
         let key = level * LEVEL_STRIDE + ix;
         let geometry = Rc::clone(&menu.geometry);
         let popups = menu.group.clone();
-        let (_, _, _, menu_icons) = menu_metrics(cx);
+        let (_, _, _, _, menu_icons) = menu_metrics(cx);
         let mark = marks
             .then_some(())
             .and_then(|()| match tag {
@@ -913,7 +910,7 @@ impl Explorer {
             .relative()
             .h(menu_metrics(cx).0)
             .mx(theme::s_4())
-            .px(theme::s_8())
+            .px(menu_metrics(cx).2)
             .flex()
             .items_center()
             .gap(theme::s_8())

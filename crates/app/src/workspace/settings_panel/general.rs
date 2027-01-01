@@ -10,7 +10,7 @@ use std::borrow::Cow;
 
 use gpui::{AnyElement, Context, div, prelude::*};
 
-use super::rows::{card, choice, expander, readable};
+use super::rows::{card, choice, expander, readable, switch};
 use super::{Page, SettingsPanel, backup};
 use crate::assets::Icon;
 use crate::settings::Language;
@@ -66,5 +66,17 @@ pub(super) fn backup(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElemen
         p.panel.expanded.contains("backup"),
         body,
         cx,
+    )
+}
+
+/// Home's drive cards show their space with one decimal ("13.0 GB"), as Windows' own cards do.
+pub(super) fn drive_decimals(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Drive,
+        t!("settings.drive_decimals"),
+        Some(t!("settings.drive_decimals_desc")),
+        switch("drive-decimals", p.s.drive_decimals, |st| {
+            st.drive_decimals = !st.drive_decimals;
+        }),
     )
 }

@@ -38,7 +38,7 @@ use gpui::{
     SharedString, Stateful, Window, actions, canvas, div, point, prelude::*, px, svg,
 };
 
-use arke_core::format::format_size_drive;
+use arke_core::format::{format_size, format_size_drive};
 
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
@@ -1545,12 +1545,17 @@ impl HomePage {
             ),
             None => (detail, space),
         };
+        let drive_fmt: fn(u64) -> String = if SettingsStore::global(cx).read(cx).settings.drive_decimals {
+            format_size_drive
+        } else {
+            format_size
+        };
         let detail = space
             .map(|(free, total)| {
                 t!(
                     "home.space",
-                    free = format_size_drive(free),
-                    total = format_size_drive(total)
+                    free = drive_fmt(free),
+                    total = drive_fmt(total)
                 )
                 .into_owned()
             })

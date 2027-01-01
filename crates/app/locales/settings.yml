@@ -8782,3 +8782,44 @@ settings.search_default_arke:
   uk: Власні файли Arke
   sk: Vlastné súbory Arke
   cs: Vlastní soubory Arke
+
+settings.menu_style:
+  en: Customize menu appearance
+  zh-TW: 自訂選單排版
+  zh-CN: 自定义菜单排版
+settings.menu_style_desc:
+  en: Row height, padding and width of the right-click menus, over a live preview
+  zh-TW: 右鍵選單的行高、內邊距與寬度，附即時預覽
+  zh-CN: 右键菜单的行高、内边距与宽度，附实时预览
+settings.menu_pad_x:
+  en: Menu side padding
+  zh-TW: 選單左右內邊距
+  zh-CN: 菜单左右内边距
+settings.menu_pad_x_desc:
+  en: The padding at the two ends of a menu row
+  zh-TW: 選單每行兩端的留白
+  zh-CN: 菜单每行两端的留白
+menustyle.title:
+  en: Customize menu appearance
+  zh-TW: 自訂選單排版
+  zh-CN: 自定义菜单排版
+menustyle.edit:
+  en: Edit
+  zh-TW: 編輯
+  zh-CN: 编辑
+menustyle.on:
+  en: Shown
+  zh-TW: 顯示
+  zh-CN: 显示
+menustyle.off:
+  en: Hidden
+  zh-TW: 隱藏
+  zh-CN: 隐藏
+settings.drive_decimals:
+  en: Show drive space with one decimal
+  zh-TW: 磁碟空間顯示一位小數
+  zh-CN: 盘符空间显示一位小数
+settings.drive_decimals_desc:
+  en: Home's drive cards show "13.0 GB" instead of "13 GB"
+  zh-TW: 首頁磁碟卡片顯示「13.0 GB」而非「13 GB」
+  zh-CN: 主页盘符卡片显示「13.0 GB」而非「13 GB」

@@ -715,7 +715,7 @@ impl Explorer {
     pub(super) fn show_properties(
         &mut self,
         _: &ShowProperties,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let mut targets = self.menu_targets();
@@ -724,7 +724,7 @@ impl Explorer {
         {
             targets.push((path.to_path_buf(), true));
         }
-        self.open_properties(targets, cx);
+        self.open_properties(targets, Explorer::owner_from(window), cx);
     }
 
     /// Shift+Enter (search results): goes to the item's folder and selects it.
@@ -994,7 +994,7 @@ impl Explorer {
                 // Alt+double-click: Properties of the selection it is in, as in File Explorer
                 // (#337). Not again if its first click already opened them (#493).
                 if !alt_props_opened {
-                    self.open_properties(self.menu_targets(), cx);
+                    self.open_properties(self.menu_targets(), Explorer::owner_from(window), cx);
                 }
             } else if on_location {
                 // A search hit's Location: its folder, with it selected (#398).
@@ -1086,7 +1086,7 @@ impl Explorer {
             if !is_double_click(event.click_count()) {
                 self.press.on_release = None;
                 self.press.alt_props_opened = true;
-                self.open_properties(self.menu_targets(), cx);
+                self.open_properties(self.menu_targets(), Explorer::owner_from(window), cx);
             }
             return true;
         }

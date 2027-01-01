@@ -17,7 +17,6 @@
 //! folder things.
 
 use std::cell::Cell;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use arke_core::filter::{FieldMatch, filter_fields};
@@ -45,6 +44,14 @@ fn rest_max() -> gpui::Pixels {
 }
 /// Share of the title row the box takes, as the folder's.
 const REST_SHARE: f32 = 0.45;
+
+std::thread_local! {
+    /// A drag of the search box's split: the pointer x at the press and the share at the press.
+    /// Module state, so it survives the title row being rebuilt on every settings change mid-drag.
+    static SEARCH_SPLIT_DRAG: Cell<Option<(f32, f32)>> = const { Cell::new(None) };
+    /// The search slot's width, recorded as it lays out.
+    static SEARCH_SPLIT_W: Cell<f32> = const { Cell::new(0.) };
+}
 
 pub(crate) fn bind_keys(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("down", SearchBoxDown, Some(CONTEXT))]);
@@ -403,9 +410,6 @@ pub(crate) fn title_slot(search: impl IntoElement, cx: &App) -> AnyElement {
             REST_SHARE
         }
     };
-    let row_w: Rc<Cell<Option<Pixels>>> = Rc::new(Cell::new(None));
-    let drag: Rc<Cell<Option<(Pixels, f32)>>> = Rc::new(Cell::new(None));
-    let (move_drag, move_w, down_drag) = (Rc::clone(&drag), Rc::clone(&row_w), Rc::clone(&drag));
     div()
         .flex_shrink(1.)
         .relative()
@@ -414,10 +418,12 @@ pub(crate) fn title_slot(search: impl IntoElement, cx: &App) -> AnyElement {
         .min_w(theme::h_ctl() * 3.)
         .max_w(rest_max())
         .child(search)
-        // The row's width, for turning drag pixels into a share of it.
+        // The slot's width, for turning drag pixels into a share of it.
         .child(
             canvas(
-                move |bounds, _, _| row_w.set(Some(bounds.size.width)),
+                move |bounds, _, _| {
+                    SEARCH_SPLIT_W.with(|w| w.set(f32::from(bounds.size.width)));
+                },
                 |_, _, _, _| {},
             )
             .absolute()
@@ -435,7 +441,7 @@ pub(crate) fn title_slot(search: impl IntoElement, cx: &App) -> AnyElement {
                 .bottom_0()
                 .cursor(gpui::CursorStyle::ResizeLeftRight)
                 .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, _, _| {
-                    down_drag.set(Some((e.position.x, share)));
+                    SEARCH_SPLIT_DRAG.with(|d| d.set(Some((f32::from(e.position.x), share))));
                 })
                 .into_any_element(),
         )
@@ -444,25 +450,26 @@ pub(crate) fn title_slot(search: impl IntoElement, cx: &App) -> AnyElement {
                 move |_, _, _| {},
                 move |_, _, window, _| {
                     window.on_mouse_event(move |e: &gpui::MouseMoveEvent, _, window, cx| {
-                        match (move_drag.get(), e.pressed_button) {
-                            (Some((x0, s0)), Some(MouseButton::Left)) => {
-                                let Some(w) = move_w.get() else { return };
-                                if w <= px(0.) {
-                                    return;
-                                }
-                                let new = (s0
-                                    + f32::from(e.position.x - x0) / f32::from(w))
-                                .clamp(0.2, 0.8);
-                                if (new - s0).abs() > 0.002 {
-                                    move_drag.set(Some((e.position.x, new)));
-                                    SettingsStore::global(cx).update(cx, |store, cx| {
-                                        store.update(|s| s.home_search_share = new, cx)
-                                    });
-                                    window.refresh();
-                                }
-                            }
-                            (_, None) => move_drag.set(None),
-                            _ => {}
+                        let Some((x0, s0)) = SEARCH_SPLIT_DRAG.with(|d| d.get()) else {
+                            return;
+                        };
+                        if e.pressed_button != Some(MouseButton::Left) {
+                            SEARCH_SPLIT_DRAG.with(|d| d.set(None));
+                            return;
+                        }
+                        let w = SEARCH_SPLIT_W.with(|w| w.get());
+                        if w <= 0. {
+                            return;
+                        }
+                        let new = (s0 + (f32::from(e.position.x) - x0) / w).clamp(0.2, 0.8);
+                        let now = SettingsStore::try_global(cx)
+                            .map(|s| s.read(cx).settings.home_search_share)
+                            .unwrap_or(0.);
+                        if (new - now).abs() > 0.002 {
+                            SettingsStore::global(cx).update(cx, |store, cx| {
+                                store.update(|s| s.home_search_share = new, cx)
+                            });
+                            window.refresh();
                         }
                     });
                 },

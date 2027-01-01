@@ -613,7 +613,7 @@ impl Explorer {
                 self.copy_paths(&[(path.clone(), *is_dir)], cx);
             }
             PreviewEvent::Properties { path, is_dir } => {
-                self.open_properties(vec![(path.clone(), *is_dir)], cx);
+                self.open_properties(vec![(path.clone(), *is_dir)], Explorer::owner_from(window), cx);
             }
             PreviewEvent::EnterSelecting { dir, name } => {
                 // From Quick Look's folder list: it closes, the pane shows the folder.
