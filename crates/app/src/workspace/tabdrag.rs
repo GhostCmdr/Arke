@@ -149,6 +149,9 @@ pub(super) enum PlaceRow {
     /// moves with the block and on its own only by what changed within it.
     Group(String),
     After(usize),
+    /// A place row (This PC and Network sections), by its path: slides to its new place while
+    /// the places are reordered by dragging one of them.
+    Place(PathBuf),
 }
 
 /// The favorites, as saved (`Settings::favorites`, `Settings::pinned` and its groups).

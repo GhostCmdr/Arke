@@ -1237,6 +1237,7 @@ impl Sidebar {
         };
         // The places as they are (built-in order), for reordering by a drop.
         let all_places: std::rc::Rc<Vec<Place>> = std::rc::Rc::new(places.to_vec());
+        let weak = cx.entity().downgrade();
         // A new frame: the next mouse move may move one place again (as `FavoriteDrag::frame`).
         PLACE_DRAG.with(|d| d.borrow_mut().moved = false);
         for (place, hidden) in shown {
@@ -1246,14 +1247,23 @@ impl Sidebar {
             // dragged, outside the layout editor all day long (This PC and Network alike).
             if !editing && belongs(place.kind) && out.len() == row + 1 {
                 if let Some(el) = out.pop() {
-                    let wrapped = wrap_place_drag(el, place, &all_places);
+                    let wrapped = wrap_place_drag(el, place, &all_places, &weak);
                     // The dragged row is the gap where it will land, as a dragged favorite's
                     // row is: it is drawn invisible while the drag lasts.
-                    if PLACE_DRAG.with(|d| d.borrow().dragging.as_deref() == Some(place.path.as_path())) {
-                        out.push(gpui::div().invisible().child(wrapped).into_any_element());
+                    let gap = PLACE_DRAG.with(|d| {
+                        d.borrow().dragging.as_deref() == Some(place.path.as_path())
+                    });
+                    let row_el = if gap {
+                        gpui::div().invisible().child(wrapped).into_any_element()
                     } else {
-                        out.push(wrapped);
-                    }
+                        wrapped
+                    };
+                    // The same slide animation as the favorites' rows: a row moving to a new
+                    // place glides there from where it was drawn.
+                    out.push(self.favorite_drag.rows.item(
+                        crate::workspace::tabdrag::PlaceRow::Place(place.path.clone()),
+                        row_el,
+                    ));
                 }
             }
             if !editing || row >= out.len() {
@@ -2624,6 +2634,10 @@ struct PlaceDragState {
     dragging: Option<std::path::PathBuf>,
     origin: Option<Vec<std::path::PathBuf>>,
     moved: bool,
+    /// The place row's bounds, as last laid out: the sidebar's width is this row's.
+    bounds: Option<gpui::Bounds<gpui::Pixels>>,
+    /// Where the pointer let go.
+    release: Option<gpui::Point<gpui::Pixels>>,
 }
 
 std::thread_local! {
@@ -2632,6 +2646,8 @@ std::thread_local! {
             dragging: None,
             origin: None,
             moved: false,
+            bounds: None,
+            release: None,
         })
     };
 }
@@ -2695,7 +2711,12 @@ impl gpui::Render for PlaceGhost {
 /// `el`, a place row, draggable as a favorite is: the place moves as soon as the pointer
 /// crosses another row's middle (one move per mouse move), its row the gap where it will land;
 /// let go on a row it stays, let go anywhere else the order goes back to how it was when taken.
-fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>) -> AnyElement {
+fn wrap_place_drag(
+    el: AnyElement,
+    place: &Place,
+    all: &std::rc::Rc<Vec<Place>>,
+    weak: &gpui::WeakEntity<Sidebar>,
+) -> AnyElement {
     use gpui::prelude::*;
     let label: gpui::SharedString = super::display_name(&place.path).into();
     let icon = crate::workspace::place_icon(place.kind);
@@ -2707,13 +2728,17 @@ fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>)
     let target = place.path.clone();
     let target2 = target.clone();
     let all = std::rc::Rc::clone(all);
+    let weak_begin = weak.clone();
+    let weak_move = weak.clone();
+    let weak_drop = weak.clone();
+    let weak_end = weak.clone();
     let id = gpui::ElementId::Name(gpui::SharedString::from(format!(
         "place-drag:{}",
         place.path.display()
     )));
     gpui::div()
         .id(id)
-        .on_drag(payload, move |_, _, _, cx| {
+        .on_drag(payload, move |_, grab, _, cx| {
             let (path, label, icon) = (ghost_path.clone(), label.clone(), icon);
             let origin = SettingsStore::global(cx).read(cx).settings.place_order.clone();
             PLACE_DRAG.with(|d| {
@@ -2721,7 +2746,11 @@ fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>)
                 d.dragging = Some(start_path.clone());
                 d.origin = Some(origin);
                 d.moved = false;
+                d.release = None;
             });
+            // The rows note where they are drawn from here on, so they slide when the drag
+            // moves them to a new place, as a favorite's drag does.
+            let _ = weak_begin.update(cx, |sb, _| sb.favorite_drag.rows.watch(grab));
             cx.new(|_| PlaceGhost { path, label, icon })
         })
         .on_drag_move(move |e: &gpui::DragMoveEvent<DraggedPlace>, _, cx| {
@@ -2759,6 +2788,8 @@ fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>)
             }
             let after = from < to;
             let all2 = std::rc::Rc::clone(&all);
+            // The rows that move slide from where they are drawn now.
+            let _ = weak_move.update(cx, |sb, _| sb.favorite_drag.rows.moving());
             let moved = SettingsStore::global(cx).update(cx, |store, cx| {
                 let mut done = false;
                 store.update(
@@ -2773,13 +2804,15 @@ fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>)
                 PLACE_DRAG.with(|d| d.borrow_mut().moved = true);
             }
         })
-        .on_drop(move |_dragged: &DraggedPlace, window, _cx| {
+        .on_drop(move |_dragged: &DraggedPlace, window, cx| {
             // Let go on a row: the order is where the moves left it, the drag is over.
             PLACE_DRAG.with(|d| {
                 let mut d = d.borrow_mut();
                 d.dragging = None;
                 d.origin = None;
+                d.release = None;
             });
+            let _ = weak_drop.update(cx, |sb, _| sb.favorite_drag.rows.end());
             window.refresh();
         })
         // Let go anywhere else (not on a place row): the order goes back to how it was taken,
@@ -2787,8 +2820,11 @@ fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>)
         // already settled first.
         .child(
             gpui::canvas(
-                |_, _, _| {},
+                |bounds, _, _| {
+                    PLACE_DRAG.with(|d| d.borrow_mut().bounds = Some(bounds));
+                },
                 move |_, _, window, _| {
+                    let weak_end = weak_end.clone();
                     window.on_mouse_event(
                         move |e: &gpui::MouseUpEvent, phase, window, cx| {
                             if phase != gpui::DispatchPhase::Bubble
@@ -2796,24 +2832,63 @@ fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>)
                             {
                                 return;
                             }
-                            let active = PLACE_DRAG.with(|d| d.borrow().dragging.is_some());
+                            let active = PLACE_DRAG.with(|d| {
+                                let mut d = d.borrow_mut();
+                                if d.dragging.is_none() {
+                                    return false;
+                                }
+                                d.release = Some(e.position);
+                                true
+                            });
                             if !active {
                                 return;
                             }
-                            window.defer(cx, |window, cx| {
-                                let origin = PLACE_DRAG.with(|d| {
+                            let weak_end = weak_end.clone();
+                            window.defer(cx, move |window, cx| {
+                                let (path, origin, release, bounds) = PLACE_DRAG.with(|d| {
                                     let mut d = d.borrow_mut();
                                     if d.dragging.is_none() {
-                                        return None;
+                                        return (None, None, None, None);
                                     }
-                                    d.dragging = None;
-                                    d.origin.take()
+                                    (
+                                        d.dragging.take(),
+                                        d.origin.take(),
+                                        d.release.take(),
+                                        d.bounds,
+                                    )
                                 });
-                                if let Some(origin) = origin {
-                                    SettingsStore::global(cx).update(cx, |store, cx| {
-                                        store.update(|s| s.place_order = origin, cx);
-                                    });
-                                }
+                                let Some(path) = path else {
+                                    return;
+                                };
+                                // Let go outside the sidebar: the place leaves the sidebar, as a
+                                // favorite dragged out of it leaves the favorites (`hidden_places`,
+                                // the setting the layout editor's hidden places keep).
+                                let outside = matches!(
+                                    (release, bounds),
+                                    (Some(p), Some(b)) if p.x < b.left() || p.x > b.right()
+                                );
+                                let _ = weak_end.update(cx, |sb, _| {
+                                    sb.favorite_drag.rows.moving();
+                                    sb.favorite_drag.rows.end();
+                                });
+                                SettingsStore::global(cx).update(cx, |store, cx| {
+                                    store.update(
+                                        |s| {
+                                            if let Some(origin) = origin {
+                                                s.place_order = origin;
+                                            }
+                                            if outside
+                                                && !s
+                                                    .hidden_places
+                                                    .iter()
+                                                    .any(|p| arke_core::path::same(p, &path))
+                                            {
+                                                s.hidden_places.push(path.clone());
+                                            }
+                                        },
+                                        cx,
+                                    );
+                                });
                                 window.refresh();
                             });
                         },
