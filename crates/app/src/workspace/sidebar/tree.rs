@@ -1490,6 +1490,13 @@ pub(in crate::workspace) const fn in_this_pc(kind: PlaceKind, mapped: bool) -> b
         _ => matches!(
             kind,
             PlaceKind::Folder(KnownFolder::Profile)
+            // The user's libraries under This PC, as Windows 10's sidebar shows them.
+            | PlaceKind::Folder(KnownFolder::Desktop)
+            | PlaceKind::Folder(KnownFolder::Documents)
+            | PlaceKind::Folder(KnownFolder::Downloads)
+            | PlaceKind::Folder(KnownFolder::Music)
+            | PlaceKind::Folder(KnownFolder::Pictures)
+            | PlaceKind::Folder(KnownFolder::Videos)
                 | PlaceKind::Cloud
                 | PlaceKind::Drive { remote: false, .. }
                 | PlaceKind::Wsl

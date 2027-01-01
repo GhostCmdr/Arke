@@ -38,7 +38,7 @@ use gpui::{
     SharedString, Stateful, Window, actions, canvas, div, point, prelude::*, px, svg,
 };
 
-use arke_core::format::format_size;
+use arke_core::format::format_size_drive;
 
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
@@ -1549,8 +1549,8 @@ impl HomePage {
             .map(|(free, total)| {
                 t!(
                     "home.space",
-                    free = format_size(free),
-                    total = format_size(total)
+                    free = format_size_drive(free),
+                    total = format_size_drive(total)
                 )
                 .into_owned()
             })

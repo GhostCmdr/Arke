@@ -1434,6 +1434,18 @@ pub(crate) struct Settings {
     /// "Properties" opens Windows' own Properties window instead of Arke's
     /// (`explorer/menu/commands.rs`).
     pub(crate) native_properties: bool,
+    /// Right-click menus: a row's height in px; 0 follows the built-in (30).
+    pub(crate) menu_row_h: u16,
+    /// Right-click menus: the panel's padding above the first row and below the last, in px; 0
+    /// follows the built-in (4).
+    pub(crate) menu_pad_y: u16,
+    /// Right-click menus: the panel's narrowest width, in px; 0 follows the built-in (240).
+    pub(crate) menu_min_w: u16,
+    /// Right-click menus: the icon (or check, or tag mark) at the start of a row.
+    pub(crate) menu_icons: bool,
+    /// Home's title row: the share of its width the search box takes, 0.2 to 0.8; 0 follows the
+    /// built-in (0.45).
+    pub(crate) home_search_share: f32,
     /// How "Copy path" writes paths: in quotes, as they are, or with forward slashes (#408 #391).
     pub(crate) copy_path_style: CopyPathStyle,
     /// How many rows those items had when last read, by kind of target (`file`, `folder`,
@@ -1657,6 +1669,11 @@ impl Default for Settings {
             native_context_menu: false,
             native_recycle_bin: false,
             native_properties: false,
+            menu_row_h: 0,
+            menu_pad_y: 0,
+            menu_min_w: 0,
+            menu_icons: true,
+            home_search_share: 0.,
             copy_path_style: CopyPathStyle::default(),
             more_options_rows: std::collections::BTreeMap::new(),
             mft_list: std::collections::BTreeMap::new(),

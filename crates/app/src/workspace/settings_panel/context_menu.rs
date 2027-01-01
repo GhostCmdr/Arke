@@ -13,7 +13,7 @@ use gpui::{AnyElement, Context, Entity, Window, div, prelude::*};
 use super::rows::{card, choice, switch};
 use super::{Page, SettingsPanel};
 use crate::assets::Icon;
-use crate::settings::{CopyPathStyle, SettingsStore};
+use crate::settings::{CopyPathStyle, Settings, SettingsStore};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
 
@@ -68,6 +68,103 @@ pub(super) fn customize(_: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyEle
                 this.open_menu_editor(window, cx);
             }),
         ),
+    )
+}
+
+/// The right-click menu's row heights, in px; 0 = the built-in 30.
+pub(super) fn menu_row_h_options() -> [(u16, Cow<'static, str>); 6] {
+    [21, 22, 25, 28, 30, 32].map(|v| {
+        (
+            v,
+            Cow::from(format!("{v} px")),
+        )
+    })
+}
+
+fn shown_menu_row_h(s: &Settings) -> u16 {
+    if s.menu_row_h == 0 { 30 } else { s.menu_row_h }
+}
+
+fn shown_menu_pad_y(s: &Settings) -> u16 {
+    if s.menu_pad_y == 0 { 4 } else { s.menu_pad_y }
+}
+
+fn shown_menu_min_w(s: &Settings) -> u16 {
+    if s.menu_min_w == 0 { 240 } else { s.menu_min_w }
+}
+
+/// Right-click menu row height.
+pub(super) fn menu_row_h(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Menu,
+        t!("settings.menu_row_h"),
+        Some(t!("settings.menu_row_h_desc")),
+        choice(
+            "menu-row-h",
+            &menu_row_h_options(),
+            shown_menu_row_h(p.s),
+            |st, v| st.menu_row_h = if v == 30 { 0 } else { v },
+            p.ui,
+        ),
+    )
+}
+
+/// Right-click menu panel padding presets.
+pub(super) fn menu_pad_y_options() -> [(u16, Cow<'static, str>); 5] {
+    [0, 2, 4, 6, 8].map(|v| (v, Cow::from(format!("{v} px"))))
+}
+
+/// Right-click menu panel padding.
+pub(super) fn menu_pad_y(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Menu,
+        t!("settings.menu_pad_y"),
+        Some(t!("settings.menu_pad_y_desc")),
+        choice(
+            "menu-pad-y",
+            &menu_pad_y_options(),
+            shown_menu_pad_y(p.s),
+            |st, v| st.menu_pad_y = if v == 4 { 0 } else { v },
+            p.ui,
+        ),
+    )
+}
+
+/// Right-click menu minimum width presets.
+pub(super) fn menu_min_w_options() -> [(u16, Cow<'static, str>); 6] {
+    [120, 150, 180, 240, 300, 360].map(|v| {
+        (
+            v,
+            Cow::from(format!("{v} px")),
+        )
+    })
+}
+
+/// Right-click menu minimum width.
+pub(super) fn menu_min_w(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Menu,
+        t!("settings.menu_min_w"),
+        Some(t!("settings.menu_min_w_desc")),
+        choice(
+            "menu-min-w",
+            &menu_min_w_options(),
+            shown_menu_min_w(p.s),
+            |st, v| st.menu_min_w = if v == 240 { 0 } else { v },
+            p.ui,
+        ),
+    )
+}
+
+/// Right-click menu row icons.
+pub(super) fn menu_icons(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Menu,
+        t!("settings.menu_icons"),
+        Some(t!("settings.menu_icons_desc")),
+        switch("menu-icons", p.s.menu_icons, |st| {
+            st.menu_icons = !st.menu_icons;
+        }),
     )
 }
 

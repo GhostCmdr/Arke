@@ -131,7 +131,7 @@ impl Workspace {
             None => vec![
                 label,
                 lead.flex_1().into_any_element(),
-                crate::page_filter::title_slot(search),
+                crate::page_filter::title_slot(search, cx),
                 trail.into_any_element(),
             ],
         }

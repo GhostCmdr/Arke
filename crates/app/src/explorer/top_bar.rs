@@ -746,7 +746,7 @@ impl Explorer {
             .pr(theme::s_12())
             .child(up)
             .child(div().flex().flex_1().min_w(path_min()).h_full().child(path))
-            .children(search.map(crate::page_filter::title_slot))
+            .children(search.map(|s| crate::page_filter::title_slot(s, cx)))
             .children(overlays);
         match nav {
             // Laid out as the pane bar lays out the group and its row, so the path box is where

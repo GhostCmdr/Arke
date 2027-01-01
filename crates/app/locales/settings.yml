@@ -6403,6 +6403,38 @@ settings.native_context_menu:
   en: Right click opens Windows' own menu
   zh-TW: 右鍵開啟 Windows 原生選單
   zh-CN: 右键打开 Windows 原生菜单
+settings.menu_row_h:
+  en: Menu row height
+  zh-TW: 選單行高
+  zh-CN: 菜单行高
+settings.menu_row_h_desc:
+  en: The height of a right-click menu's rows
+  zh-TW: 右鍵選單每一行的高度
+  zh-CN: 右键菜单每一行的高度
+settings.menu_pad_y:
+  en: Menu padding
+  zh-TW: 選單上下內邊距
+  zh-CN: 菜单上下内边距
+settings.menu_pad_y_desc:
+  en: The panel's padding above the first row and below the last
+  zh-TW: 選單面板首行之上與末行之下留白
+  zh-CN: 菜单面板首行之上与末行之下留白
+settings.menu_min_w:
+  en: Menu minimum width
+  zh-TW: 選單最小寬度
+  zh-CN: 菜单最小宽度
+settings.menu_min_w_desc:
+  en: How narrow a right-click menu can get
+  zh-TW: 右鍵選單最窄可以到多少
+  zh-CN: 右键菜单最窄可以到多少
+settings.menu_icons:
+  en: Show icons in menus
+  zh-TW: 選單顯示圖示
+  zh-CN: 菜单显示图标
+settings.menu_icons_desc:
+  en: The icon at the start of each row; checks and tags always show
+  zh-TW: 每行開頭的圖示；勾選與標記始終顯示
+  zh-CN: 每行开头的图标；勾选与标记始终显示
 settings.native_context_menu_desc:
   en: Right click shows the menu Windows itself has, instead of Arke's; Shift still opens Arke's
   zh-TW: 右鍵改為顯示 Windows 自帶的選單，而非 Arke 的；Shift 仍開 Arke 選單

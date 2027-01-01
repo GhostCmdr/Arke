@@ -16,18 +16,22 @@
 //! still their own (`explorer/`): the query syntax (filters, content search) and the scopes are
 //! folder things.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use arke_core::filter::{FieldMatch, filter_fields};
 use arke_core::name_words::NameWords;
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, EventEmitter, Focusable as _, KeyBinding,
-    SharedString, Subscription, Task, WeakEntity, Window, actions, div, prelude::*, svg,
+    MouseButton, MouseDownEvent, Pixels, SharedString, Subscription, Task, WeakEntity, Window,
+    actions, canvas, div, px, prelude::*, relative, svg,
 };
 
 use crate::assets::Icon;
 use crate::explorer::FILTER_PACE;
 use crate::explorer::scope::Scope;
+use crate::settings::SettingsStore;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
 
@@ -384,16 +388,84 @@ impl Render for SearchBox {
 }
 
 /// A page's search box in its title row, as wide as the folder's at rest.
+/// The gap between the title and the box is a drag handle: dragging it changes the box's share
+/// of the row (`home_search_share`), remembered like the sidebar's.
 /// Before a folder's title row was drawn (`workspace::title_bar`, `page_title_middle`); the box
 /// fills it.
-pub(crate) fn title_slot(search: impl IntoElement) -> AnyElement {
+pub(crate) fn title_slot(search: impl IntoElement, cx: &App) -> AnyElement {
+    let share = {
+        let saved = SettingsStore::global(cx).read(cx).settings.home_search_share;
+        if saved > 0. {
+            saved.clamp(0.2, 0.8)
+        } else {
+            REST_SHARE
+        }
+    };
+    let row_w: Rc<Cell<Option<Pixels>>> = Rc::new(Cell::new(None));
+    let drag: Rc<Cell<Option<(Pixels, f32)>>> = Rc::new(Cell::new(None));
+    let (move_drag, move_w, down_drag) = (Rc::clone(&drag), Rc::clone(&row_w), Rc::clone(&drag));
     div()
         .flex_shrink(1.)
-        .w(gpui::relative(REST_SHARE))
+        .relative()
+        .w(gpui::relative(share))
         // A narrow window squeezes it before the title and the window buttons.
         .min_w(theme::h_ctl() * 3.)
         .max_w(rest_max())
         .child(search)
+        // The row's width, for turning drag pixels into a share of it.
+        .child(
+            canvas(
+                move |bounds, _, _| row_w.set(Some(bounds.size.width)),
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full(),
+        )
+        // The drag handle in the gap before the box: as wide as a cursor's comfort, hanging
+        // half over the title so the whole gap takes it.
+        .child(
+            div()
+                .id("search-split")
+                .absolute()
+                .left(gpui::px(-5.))
+                .w(gpui::px(10.))
+                .top_0()
+                .bottom_0()
+                .cursor(gpui::CursorStyle::ColResize)
+                .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, _, _| {
+                    down_drag.set(Some((e.position.x, share)));
+                })
+                .into_any_element(),
+        )
+        .child(
+            canvas(
+                move |_, _, _| {},
+                move |_, _, window, _| {
+                    window.on_mouse_event(move |e: &gpui::MouseMoveEvent, _, _, cx| {
+                        match (move_drag.get(), e.pressed_button) {
+                            (Some((x0, s0)), Some(MouseButton::Left)) => {
+                                let Some(w) = move_w.get() else { return };
+                                if w <= px(0.) {
+                                    return;
+                                }
+                                let new = (s0 + (e.position.x - x0).0 / w.0).clamp(0.2, 0.8);
+                                if (new - s0).abs() > 0.002 {
+                                    move_drag.set(Some((e.position.x, new)));
+                                    SettingsStore::global(cx).update(cx, |store, cx| {
+                                        store.update(|s, _| s.home_search_share = new, cx)
+                                    });
+                                    window.refresh();
+                                }
+                            }
+                            (_, None) => move_drag.set(None),
+                            _ => {}
+                        }
+                    });
+                },
+            )
+            .absolute()
+            .size_full(),
+        )
         .into_any_element()
 }
 

@@ -85,6 +85,23 @@ pub fn format_size_base(bytes: u64, decimal: bool) -> String {
     }
 }
 
+/// Drive-card size: always one decimal once it leaves bytes ("13.0 GB"), as the drive cards in
+/// Windows' own This PC show.
+pub fn format_size_drive(bytes: u64) -> String {
+    const UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
+    let step = 1024.0;
+    if (bytes as f64) < step {
+        return format!("{bytes} B");
+    }
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= step && unit < UNITS.len() - 1 {
+        value /= step;
+        unit += 1;
+    }
+    format!("{value:.1} {}", UNITS[unit])
+}
+
 /// Integer with thousands separators, for the item count in the status bar.
 pub fn format_count(n: usize) -> String {
     let s = n.to_string();

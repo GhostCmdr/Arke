@@ -1474,6 +1474,47 @@ pub(super) static ROWS: &[Row] = &[
     .words(&["order", "separator", "hide", "reorder", "icons"])
     .holds(user_data!(menu_layout, menu_hidden, menu_pinned)),
     Row::new(
+        (P::ContextMenu, G::Menu, 10),
+        "menu-row-h",
+        "settings.menu_row_h",
+        context_menu::menu_row_h,
+    )
+    .words(&["menu", "row height", "spacing", "layout"])
+    .holds(plain!(menu_row_h, |s| Cow::from(format!(
+        "{} px",
+        if s.menu_row_h == 0 { 30 } else { s.menu_row_h }
+    )))),
+    Row::new(
+        (P::ContextMenu, G::Menu, 11),
+        "menu-pad-y",
+        "settings.menu_pad_y",
+        context_menu::menu_pad_y,
+    )
+    .words(&["menu", "padding", "spacing", "layout"])
+    .holds(plain!(menu_pad_y, |s| Cow::from(format!(
+        "{} px",
+        if s.menu_pad_y == 0 { 4 } else { s.menu_pad_y }
+    )))),
+    Row::new(
+        (P::ContextMenu, G::Menu, 12),
+        "menu-min-w",
+        "settings.menu_min_w",
+        context_menu::menu_min_w,
+    )
+    .words(&["menu", "width", "layout"])
+    .holds(plain!(menu_min_w, |s| Cow::from(format!(
+        "{} px",
+        if s.menu_min_w == 0 { 240 } else { s.menu_min_w }
+    )))),
+    Row::new(
+        (P::ContextMenu, G::Menu, 13),
+        "menu-icons",
+        "settings.menu_icons",
+        context_menu::menu_icons,
+    )
+    .words(&["menu", "icons", "show", "hide"])
+    .holds(on_off!(menu_icons)),
+    Row::new(
         (P::ContextMenu, G::OwnCommands, 10),
         "own-commands",
         "owncmd.title",

@@ -23,6 +23,28 @@ use crate::explorer::Explorer;
 use crate::explorer::view::tag_marks::tag_mark;
 use crate::media::MenuIcon;
 use crate::settings::SettingsStore;
+
+/// The right-click menu's metrics from Settings (0 = the built-in): row height, the panel's
+/// padding above and below the rows, its narrowest width, and whether rows show their icon.
+fn menu_metrics(cx: &App) -> (gpui::Pixels, gpui::Pixels, gpui::Pixels, bool) {
+    let s = &SettingsStore::global(cx).read(cx).settings;
+    let row = if s.menu_row_h > 0 {
+        theme::scaled_px(f32::from(s.menu_row_h))
+    } else {
+        theme::h_ctl_sm() + theme::s_4()
+    };
+    let pad = if s.menu_pad_y > 0 {
+        theme::scaled_px(f32::from(s.menu_pad_y))
+    } else {
+        theme::s_4()
+    };
+    let min_w = if s.menu_min_w > 0 {
+        theme::scaled_px(f32::from(s.menu_min_w))
+    } else {
+        theme::menu_min_w()
+    };
+    (row, pad, min_w, s.menu_icons)
+}
 use crate::shell::Access;
 use crate::theme::{self, UiFont as _};
 
@@ -492,13 +514,13 @@ impl Explorer {
             .role(gpui::Role::Menu)
             .when(level == 0, |d| d.aria_label(t!("a11y.context_menu")))
             .occlude()
-            .min_w(theme::menu_min_w())
+            .min_w(menu_metrics(cx).2)
             .max_w(widest())
             .max_h(max_h)
             .when(tags, |d| d.w(super::tags::width()))
             .flex()
             .flex_col()
-            .py(theme::s_4())
+            .py(menu_metrics(cx).1)
             .rounded(theme::r_12())
             .bg(theme::overlay())
             .shadow(theme::elev_menu())
@@ -836,10 +858,16 @@ impl Explorer {
         let key = level * LEVEL_STRIDE + ix;
         let geometry = Rc::clone(&menu.geometry);
         let popups = menu.group.clone();
-        let mark = marks.then(|| match tag {
-            Some(color) => mark_box().child(tag_mark(color, theme::scaled_px(9.))),
-            None => row_mark(icon, glyph, checked),
-        });
+        let (_, _, _, menu_icons) = menu_metrics(cx);
+        let mark = marks
+            .then_some(())
+            .and_then(|()| match tag {
+                Some(color) => Some(mark_box().child(tag_mark(color, theme::scaled_px(9.)))),
+                // With the row icons off, only the check (and a tag) keeps its mark, as in
+                // Windows 10's menus.
+                None if !menu_icons && !checked => None,
+                None => Some(row_mark(icon, glyph, checked)),
+            });
         let end = (tag.is_some() && checked).then(check);
         let has = super::tags::is_tags(entry).then(|| menu.tag_colors());
         // Chevrons point left when this level's submenu opens to the left, and in a level that
@@ -883,7 +911,7 @@ impl Explorer {
             .when_some(shortcut, gpui::StatefulInteractiveElement::aria_keyshortcuts)
             .group(group)
             .relative()
-            .h(theme::h_ctl_sm() + theme::s_4())
+            .h(menu_metrics(cx).0)
             .mx(theme::s_4())
             .px(theme::s_8())
             .flex()

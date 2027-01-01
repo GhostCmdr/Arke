@@ -206,10 +206,8 @@ pub(in crate::explorer) fn name_cell(
                         .block_mouse_except_scroll(),
                 })
                 .min_w_0()
-                // Shorter than its usual 24 (a compact row): a tighter line keeps the text whole.
-                .when(box_h < theme::s_24(), |d| {
-                    d.line_height(gpui::relative(theme::LH_TIGHT))
-                })
+                // The box's text uses the same line box as the label outside the edit, so the
+                // name doesn't shift when the edit ends.
                 .px(rename_inset() - px(1.))
                 .flex()
                 .items_center()

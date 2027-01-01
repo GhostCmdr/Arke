@@ -181,10 +181,10 @@ pub(crate) fn place_window(
         f32::from(display.size.height),
     );
     let (w, h) = (w.min(dw), h.min(dh));
-    let (x, y) = if let Some(s) = saved.as_ref().filter(|s| display.contains(&grab(s))) {
-        (f32::from(s.origin.x), f32::from(s.origin.y))
-    } else {
-        let c = source.map_or_else(|| display.center(), |(b, _)| b.center());
+    // As Windows 10's Properties window does: always centered on the screen of the window it was
+    // opened from, whatever a past run remembered. A saved size is kept; a saved position is not.
+    let (x, y) = {
+        let c = display.center();
         (f32::from(c.x) - w / 2., f32::from(c.y) - h / 2.)
     };
     let (x, y) = (x.min(dx + dw - w).max(dx), y.min(dy + dh - h).max(dy));
