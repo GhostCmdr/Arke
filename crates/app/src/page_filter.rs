@@ -394,7 +394,9 @@ impl Render for SearchBox {
 /// fills it.
 pub(crate) fn title_slot(search: impl IntoElement, cx: &App) -> AnyElement {
     let share = {
-        let saved = SettingsStore::global(cx).read(cx).settings.home_search_share;
+        let saved = SettingsStore::try_global(cx)
+            .map(|s| s.read(cx).settings.home_search_share)
+            .unwrap_or(0.);
         if saved > 0. {
             saved.clamp(0.2, 0.8)
         } else {
@@ -431,7 +433,7 @@ pub(crate) fn title_slot(search: impl IntoElement, cx: &App) -> AnyElement {
                 .w(gpui::px(10.))
                 .top_0()
                 .bottom_0()
-                .cursor(gpui::CursorStyle::ColResize)
+                .cursor(gpui::CursorStyle::ResizeLeftRight)
                 .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, _, _| {
                     down_drag.set(Some((e.position.x, share)));
                 })
@@ -448,11 +450,13 @@ pub(crate) fn title_slot(search: impl IntoElement, cx: &App) -> AnyElement {
                                 if w <= px(0.) {
                                     return;
                                 }
-                                let new = (s0 + (e.position.x - x0).0 / w.0).clamp(0.2, 0.8);
+                                let new = (s0
+                                    + f32::from(e.position.x - x0) / f32::from(w))
+                                .clamp(0.2, 0.8);
                                 if (new - s0).abs() > 0.002 {
                                     move_drag.set(Some((e.position.x, new)));
                                     SettingsStore::global(cx).update(cx, |store, cx| {
-                                        store.update(|s, _| s.home_search_share = new, cx)
+                                        store.update(|s| s.home_search_share = new, cx)
                                     });
                                     window.refresh();
                                 }

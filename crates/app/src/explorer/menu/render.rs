@@ -26,7 +26,7 @@ use crate::settings::SettingsStore;
 
 /// The right-click menu's metrics from Settings (0 = the built-in): row height, the panel's
 /// padding above and below the rows, its narrowest width, and whether rows show their icon.
-fn menu_metrics(cx: &App) -> (gpui::Pixels, gpui::Pixels, gpui::Pixels, bool) {
+fn menu_metrics(cx: &mut App) -> (gpui::Pixels, gpui::Pixels, gpui::Pixels, bool) {
     let s = &SettingsStore::global(cx).read(cx).settings;
     let row = if s.menu_row_h > 0 {
         theme::scaled_px(f32::from(s.menu_row_h))
