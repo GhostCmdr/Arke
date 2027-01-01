@@ -392,7 +392,7 @@ impl Render for SearchBox {
 /// of the row (`home_search_share`), remembered like the sidebar's.
 /// Before a folder's title row was drawn (`workspace::title_bar`, `page_title_middle`); the box
 /// fills it.
-pub(crate) fn title_slot(search: impl IntoElement, cx: &mut App) -> AnyElement {
+pub(crate) fn title_slot(search: impl IntoElement, cx: &App) -> AnyElement {
     let share = {
         let saved = SettingsStore::try_global(cx)
             .map(|s| s.read(cx).settings.home_search_share)
@@ -443,7 +443,7 @@ pub(crate) fn title_slot(search: impl IntoElement, cx: &mut App) -> AnyElement {
             canvas(
                 move |_, _, _| {},
                 move |_, _, window, _| {
-                    window.on_mouse_event(move |e: &gpui::MouseMoveEvent, _, _, cx| {
+                    window.on_mouse_event(move |e: &gpui::MouseMoveEvent, _, window, cx| {
                         match (move_drag.get(), e.pressed_button) {
                             (Some((x0, s0)), Some(MouseButton::Left)) => {
                                 let Some(w) = move_w.get() else { return };
