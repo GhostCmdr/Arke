@@ -1,0 +1,120 @@
+    Updating crates.io index
+   Compiling nucleo-matcher v0.3.1 (D:\a\Arke\Arke\third_party\nucleo-matcher)
+   Compiling arke-channel v0.0.0 (D:\a\Arke\Arke\crates\channel)
+   Compiling arke-core v0.0.0 (D:\a\Arke\Arke\crates\core)
+   Compiling arke-formats v0.0.0 (D:\a\Arke\Arke\crates\formats)
+   Compiling gpui-pre v0.3.14 (D:\a\Arke\Arke\third_party\gpui-pre)
+   Compiling nucleo v0.5.0
+   Compiling gpui-pre-windows v0.3.14 (D:\a\Arke\Arke\third_party\gpui-pre-windows)
+   Compiling accesskit_windows v0.34.0 (D:\a\Arke\Arke\third_party\accesskit_windows)
+   Compiling arke-remote v0.0.0 (D:\a\Arke\Arke\crates\remote)
+   Compiling arke-indexd v0.15.2 (D:\a\Arke\Arke\crates\indexd)
+   Compiling arke-platform v0.0.0 (D:\a\Arke\Arke\crates\platform)
+   Compiling arke-app v0.15.2 (D:\a\Arke\Arke\crates\app)
+   Compiling arke-lang v0.0.0 (D:\a\Arke\Arke\crates\lang)
+   Compiling arke-video v0.0.0 (D:\a\Arke\Arke\crates\video)
+   Compiling arke-notes v0.0.0 (D:\a\Arke\Arke\crates\notes)
+warning: unused doc comment
+    --> crates\platform\src\windows\menu.rs:1901:1
+     |
+1901 | / /// [`TrackPopupMenu`] on `hmenu`, already filled by `QueryContextMenu`, then the command picked
+1902 | | /// in it. The session must be this thread's current one, for the owner window's forwarding.
+1903 | | ///
+     | |___^
+...
+1907 | / unsafe extern "system" {
+1908 | |     fn AttachThreadInput(idattach: u32, idattachto: u32, fattach: i32) -> i32;
+1909 | | }
+     | |_- rustdoc does not generate documentation for extern blocks
+     |
+     = help: use `//` for a plain comment
+     = note: `#[warn(unused_doc_comments)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling gpui-pre-platform v0.3.14
+   Compiling arke-ui v0.0.0 (D:\a\Arke\Arke\crates\ui)
+error[E0425]: cannot find value `window` in this scope
+    --> crates\app\src\explorer\selection.rs:1089:80
+     |
+1089 |                 self.open_properties(self.menu_targets(), Explorer::owner_from(window), cx);
+     |                                                                                ^^^^^^ not found in this scope
+     |
+note: function `crate::workspace::welcome::preview::window` exists but is inaccessible
+    --> crates\app\src\workspace\welcome\preview.rs:244:1
+     |
+ 244 | fn window(shape: Shape, items: &[Entry], k: f32) -> Div {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not accessible
+
+warning: unused imports: `Pixels`, `px`, and `relative`
+  --> crates\app\src\page_filter.rs:26:34
+   |
+26 |     MouseButton, MouseDownEvent, Pixels, SharedString, Subscription, Task, WeakEntity, Window,
+   |                                  ^^^^^^
+27 |     actions, canvas, div, px, prelude::*, relative, svg,
+   |                           ^^              ^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Window`
+  --> crates\app\src\workspace\menu_style.rs:15:68
+   |
+15 |     AnyElement, App, ClickEvent, Context, FocusHandle, WeakEntity, Window, div, px, prelude::*,
+   |                                                                    ^^^^^^
+
+error[E0599]: no method named `ui_font` found for struct `gpui::Div` in the current scope
+   --> crates\app\src\workspace\menu_style.rs:217:10
+    |
+209 |     div()
+210 |         .min_w(min_w)
+211 |         .py(pad_y)
+212 |         .flex()
+213 |         .flex_col()
+214 |         .rounded(theme::r_12())
+215 |         .bg(theme::overlay())
+216 |         .shadow(theme::elev_menu())
+217 |         .ui_font()
+    |          ^^^^^^^
+    |
+   ::: crates\ui\src\theme.rs:115:8
+    |
+115 |     fn ui_font(mut self) -> Self {
+    |        ------- the method is available for `gpui::Div` here
+    |
+    = help: items from traits can only be used if the trait is in scope
+help: there is a method `font` with a similar name, but with different arguments
+   --> third_party\gpui-pre\src\styled.rs:720:5
+    |
+720 |     fn font(mut self, font: Font) -> Self {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: trait `UiFont` which provides `ui_font` is implemented but not in scope; perhaps you want to import it
+    |
+ 12 + use arke_ui::theme::UiFont;
+    |
+
+warning: `arke-platform` (lib) generated 1 warning
+warning: unreachable pattern
+  --> crates\app\src\layout\places.rs:54:9
+   |
+54 |         PlaceKind::Folder(_) => 75,
+   |         ^^^^^^^^^^^^^^^^^^^^ no value can reach this
+   |
+note: multiple earlier patterns match some of the same values
+  --> crates\app\src\layout\places.rs:54:9
+   |
+47 |         PlaceKind::Folder(KnownFolder::Videos) => 10,
+   |         -------------------------------------- matches some of the same values
+48 |         PlaceKind::Folder(KnownFolder::Pictures) => 20,
+   |         ---------------------------------------- matches some of the same values
+49 |         PlaceKind::Folder(KnownFolder::Documents) => 30,
+   |         ----------------------------------------- matches some of the same values
+50 |         PlaceKind::Folder(KnownFolder::Downloads) => 40,
+   |         ----------------------------------------- matches some of the same values
+...
+54 |         PlaceKind::Folder(_) => 75,
+   |         ^^^^^^^^^^^^^^^^^^^^ ...and 3 other patterns collectively make this unreachable
+   = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+Some errors have detailed explanations: E0425, E0599.
+For more information about an error, try `rustc --explain E0425`.
+warning: `arke-app` (lib) generated 3 warnings
+error: could not compile `arke-app` (lib) due to 2 previous errors; 3 warnings emitted
+warning: build failed, waiting for other jobs to finish...
