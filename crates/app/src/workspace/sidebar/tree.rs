@@ -2871,24 +2871,30 @@ fn wrap_place_drag(
                                     sb.favorite_drag.rows.moving();
                                     sb.favorite_drag.rows.end();
                                 });
-                                SettingsStore::global(cx).update(cx, |store, cx| {
-                                    store.update(
-                                        |s| {
-                                            if let Some(origin) = origin {
-                                                s.place_order = origin;
-                                            }
-                                            if outside
-                                                && !s
+                                // Outside the sidebar the place leaves it, as a favorite dragged
+                                // out of it leaves the favorites — the order goes back to how it
+                                // was, the place is hidden. Inside, the order is where the moves
+                                // left it: a drop on a row has already settled, and nothing else
+                                // takes a place away.
+                                if outside {
+                                    SettingsStore::global(cx).update(cx, |store, cx| {
+                                        store.update(
+                                            |s| {
+                                                if let Some(origin) = origin {
+                                                    s.place_order = origin;
+                                                }
+                                                if !s
                                                     .hidden_places
                                                     .iter()
                                                     .any(|p| arke_core::path::same(p, &path))
-                                            {
-                                                s.hidden_places.push(path.clone());
-                                            }
-                                        },
-                                        cx,
-                                    );
-                                });
+                                                {
+                                                    s.hidden_places.push(path.clone());
+                                                }
+                                            },
+                                            cx,
+                                        )
+                                    });
+                                }
                                 window.refresh();
                             });
                         },
