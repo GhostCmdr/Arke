@@ -2608,38 +2608,74 @@ mod tests {
 }
 
 
-/// A place row being dragged in the sidebar (the favorites above it have their own drag).
+/// A place row being dragged in the sidebar: reordered live as a favorite is dragged (the row
+/// under the pointer makes room at once — no insertion line, no ghost of our own design).
 #[derive(Clone)]
-struct DraggedPlace(std::path::PathBuf);
+struct DraggedPlace {
+    path: std::path::PathBuf,
+}
 
-/// What the pointer carries while a place row is dragged.
-struct PlaceGhost(gpui::SharedString);
+/// What the pointer carries while a place row is dragged: the lifted row, drawn as a favorite's
+/// dragged copy is (`pin_drag::PinPreview`'s row shape).
+struct PlaceGhost {
+    path: std::path::PathBuf,
+    label: gpui::SharedString,
+    icon: Icon,
+}
 
 impl gpui::Render for PlaceGhost {
     fn render(
         &mut self,
-        _: &mut gpui::Window,
+        window: &mut gpui::Window,
         _: &mut gpui::Context<Self>,
     ) -> impl gpui::IntoElement {
-        crate::theme::lifted(gpui::div())
-            .px(crate::theme::s_8())
-            .py(crate::theme::s_4())
-            .rounded(crate::theme::r_8())
-            .text_size(crate::theme::fs_12())
-            .text_color(crate::theme::text())
-            .child(self.0.clone())
+        use crate::theme;
+        let run = gpui::TextRun {
+            len: self.label.len(),
+            font: theme::ui_font_at(gpui::FontWeight::NORMAL),
+            color: gpui::Hsla::default(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let label_w = window
+            .text_system()
+            .shape_line(self.label.clone(), theme::fs_14(), &[run], None)
+            .width;
+        let row_w = (theme::s_8() * 2. + theme::icon() + theme::s_8() + label_w).min(gpui::px(280.));
+        gpui::div()
+            .w(row_w)
+            .h(theme::h_row_side())
+            .px(theme::s_8())
+            .flex()
+            .items_center()
+            .gap(theme::s_8())
+            .text_size(theme::fs_14())
+            .text_color(theme::text())
+            .rounded(theme::r_8())
+            .bg(theme::frame_solid())
+            .shadow(theme::elev_float())
+            .child(crate::assets::place_visual(
+                &self.path,
+                self.icon,
+                theme::icon(),
+                theme::text_muted(),
+            ))
+            .child(gpui::div().min_w_0().truncate().child(self.label.clone()))
     }
 }
 
-/// `el`, a place row, draggable onto another place row: let go, the dragged place goes just
-/// before that one in `Settings::place_order` (the order the layout editor keeps too).
-fn wrap_place_drag(
-    el: AnyElement,
-    place: &Place,
-    all: &std::rc::Rc<Vec<Place>>,
-) -> AnyElement {
+/// `el`, a place row, draggable onto the other place rows: as the pointer passes over a row the
+/// place goes there at once (the rows make room, as favorites do when dragged), the order kept
+/// in `Settings::place_order` — the layout editor's own order.
+fn wrap_place_drag(el: AnyElement, place: &Place, all: &std::rc::Rc<Vec<Place>>) -> AnyElement {
+    use gpui::prelude::*;
     let label: gpui::SharedString = super::display_name(&place.path).into();
-    let dragged = place.path.clone();
+    let icon = crate::workspace::place_icon(place.kind);
+    let payload = DraggedPlace {
+        path: place.path.clone(),
+    };
+    let ghost_path = place.path.clone();
     let target = place.path.clone();
     let target2 = target.clone();
     let all = std::rc::Rc::clone(all);
@@ -2649,27 +2685,45 @@ fn wrap_place_drag(
     )));
     gpui::div()
         .id(id)
-        .on_drag(DraggedPlace(dragged), move |_, _, _, cx| {
-            cx.new(|_| PlaceGhost(label.clone()))
+        .on_drag(payload, move |_, _, _, cx| {
+            let (path, label, icon) = (ghost_path.clone(), label.clone(), icon);
+            cx.new(|_| PlaceGhost { path, label, icon })
         })
-        .drag_over::<DraggedPlace>(move |style, dragged: &DraggedPlace, _, _| {
-            if dragged.0 == target {
-                style
-            } else {
-                style.border_t_2().border_color(crate::theme::signal())
-            }
-        })
-        .on_drop(move |dragged: &DraggedPlace, _, cx| {
-            if dragged.0 == target2 {
+        .on_drag_move(move |e: &gpui::DragMoveEvent<DraggedPlace>, _, cx| {
+            if !e.bounds.contains(&e.event.position) {
                 return;
             }
-            let all = std::rc::Rc::clone(&all);
-            let target = target2.clone();
-            let moved = dragged.0.clone();
+            let dragged = e.drag(cx).path.clone();
+            if dragged == target {
+                return;
+            }
+            let below = e.event.position.y > e.bounds.center().y;
+            // Where the two stand now: a row right beside the dragged one flips only when the
+            // pointer is past its middle, or the rows would trade places back and forth.
+            let (from, to) = {
+                let s = &SettingsStore::global(cx).read(cx).settings;
+                let order = crate::layout::places::arranged(&all, s);
+                let pos = |p: &std::path::Path| {
+                    order
+                        .iter()
+                        .position(|q| arke_core::path::same(&q.path, p))
+                };
+                let (Some(from), Some(to)) = (pos(&dragged), pos(&target)) else {
+                    return;
+                };
+                (from, to)
+            };
+            if from + 1 == to && !below {
+                return;
+            }
+            if to + 1 == from && below {
+                return;
+            }
+            let all2 = std::rc::Rc::clone(&all);
             SettingsStore::global(cx).update(cx, |store, cx| {
                 store.update(
                     |s| {
-                        crate::layout::places::move_beside(s, &all, &moved, &target, false);
+                        crate::layout::places::move_beside(s, &all2, &dragged, &target2, below);
                     },
                     cx,
                 )

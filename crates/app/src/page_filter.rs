@@ -457,15 +457,19 @@ pub(crate) fn title_slot(search: impl IntoElement, cx: &App) -> AnyElement {
                             SEARCH_SPLIT_DRAG.with(|d| d.set(None));
                             return;
                         }
-                        let w = SEARCH_SPLIT_W.with(|w| w.get());
-                        if w <= 0. {
+                        let slot_w = SEARCH_SPLIT_W.with(|w| w.get());
+                        if slot_w <= 0. {
                             return;
                         }
-                        // The handle is at the box's left edge: moving it left widens the box.
-                        let new = (s0 - (f32::from(e.position.x) - x0) / w).clamp(0.2, 0.8);
                         let now = SettingsStore::try_global(cx)
                             .map(|s| s.read(cx).settings.home_search_share)
                             .unwrap_or(0.);
+                        let share_now = if now > 0. { now } else { REST_SHARE };
+                        // The row's width is the slot's that was measured, over the share it
+                        // takes: the pointer moves the edge as far as it goes, nothing more.
+                        let row_w = slot_w / share_now;
+                        // The handle is at the box's left edge: moving it left widens the box.
+                        let new = (s0 - (f32::from(e.position.x) - x0) / row_w).clamp(0.2, 0.8);
                         if (new - now).abs() > 0.002 {
                             SettingsStore::global(cx).update(cx, |store, cx| {
                                 store.update(|s| s.home_search_share = new, cx)

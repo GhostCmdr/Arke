@@ -1349,6 +1349,72 @@ pub(super) fn draw(
     vec![title, page]
 }
 
+/// The order page's stage as a piece of its own, for the appearance page (`menu_style.rs`): the
+/// kind bar, the menu panel and the hidden tray, drawn exactly as the order page draws them — the
+/// preview is the real menu of the chosen kind, with its icon row and every row's icon.
+pub(super) fn preview_stage(
+    editor: &Editor,
+    s: &Settings,
+    ui: &Ui,
+    window: &Window,
+    cx: &mut Context<SettingsPanel>,
+) -> AnyElement {
+    let weak = cx.entity().downgrade();
+    editor.taken.borrow_mut().clear();
+    let shown = menu_sample(editor.kind, s);
+    let open = groups::open_in(editor, &shown);
+    let drag = Drag {
+        open,
+        groups: open.or_else(|| groups::first(&shown)).is_some(),
+        target: None,
+        lifted: None,
+        on: false,
+    };
+    let hidden: Vec<(String, DraggedRow)> = s
+        .menu_hidden
+        .iter()
+        .filter_map(|key| hidden_row(s, key).map(|row| (key.clone(), row)))
+        .collect();
+    let hidden_owners: Vec<MenuOwner> = hidden.iter().map(|(_, row)| row.owner.clone()).collect();
+    let menu_keys = Roving::new(
+        editor,
+        (&editor.menu_stop, MENU_TAB),
+        &menu_owners(&shown),
+        window,
+        cx,
+    );
+    let group_keys = Roving::new(editor, (&editor.group_stop, MENU_TAB), &[], window, cx);
+    let hidden_keys = Roving::new(
+        editor,
+        (&editor.hidden_stop, HIDDEN_TAB),
+        &hidden_owners,
+        window,
+        cx,
+    );
+    let keys = (&menu_keys, &group_keys);
+    let menus = menus(editor, &shown, drag, keys, &weak, (window, cx));
+    let tray = hidden_tray(editor, &hidden, drag, &hidden_keys, &weak, cx);
+    let stage = div()
+        .p(theme::s_24())
+        .flex()
+        .flex_wrap()
+        .justify_center()
+        .items_stretch()
+        .gap(theme::s_32())
+        .child(menus)
+        .child(tray);
+    div()
+        .flex()
+        .flex_col()
+        .rounded(theme::r_8())
+        .bg(theme::card())
+        .border_1()
+        .border_color(theme::line())
+        .child(kind_bar(editor, ui, &weak))
+        .child(stage)
+        .into_any_element()
+}
+
 /// The bar over the stage: which kind of menu is shown, and "Add separator", which puts a line
 /// into it.
 fn kind_bar(editor: &Editor, ui: &Ui, weak: &WeakEntity<SettingsPanel>) -> AnyElement {
