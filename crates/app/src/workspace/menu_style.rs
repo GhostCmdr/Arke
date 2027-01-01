@@ -12,8 +12,7 @@
 use std::borrow::Cow;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, FocusHandle, WeakEntity, Window, div, px, prelude::*,
-    svg,
+    AnyElement, App, ClickEvent, Context, FocusHandle, WeakEntity, div, px, prelude::*, svg,
 };
 
 use super::settings_panel::{SettingsPanel, Ui, choice_with};
@@ -21,7 +20,7 @@ use crate::assets::Icon;
 use crate::components::{Button, ButtonVariant};
 use crate::explorer::MenuKind;
 use crate::settings::{Settings, SettingsStore};
-use crate::theme;
+use crate::theme::{self, UiFont as _};
 
 const PAGE_CONTEXT: &str = "MenuStyle";
 

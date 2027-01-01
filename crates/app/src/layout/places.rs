@@ -51,7 +51,6 @@ fn builtin_rank(kind: &PlaceKind) -> u8 {
         PlaceKind::Folder(KnownFolder::Music) => 50,
         PlaceKind::Folder(KnownFolder::Desktop) => 60,
         PlaceKind::Folder(KnownFolder::Profile) => 70,
-        PlaceKind::Folder(_) => 75,
         PlaceKind::Drive { remote: false, .. } => 80,
         PlaceKind::Cloud => 85,
         PlaceKind::Wsl => 90,

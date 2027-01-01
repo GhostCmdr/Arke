@@ -1086,7 +1086,8 @@ impl Explorer {
             if !is_double_click(event.click_count()) {
                 self.press.on_release = None;
                 self.press.alt_props_opened = true;
-                self.open_properties(self.menu_targets(), Explorer::owner_from(window), cx);
+                // No window here (a click handler): the native dialog opens without an owner.
+                self.open_properties(self.menu_targets(), None, cx);
             }
             return true;
         }

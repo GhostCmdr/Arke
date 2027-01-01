@@ -23,8 +23,8 @@ use arke_core::filter::{FieldMatch, filter_fields};
 use arke_core::name_words::NameWords;
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, EventEmitter, Focusable as _, KeyBinding,
-    MouseButton, MouseDownEvent, Pixels, SharedString, Subscription, Task, WeakEntity, Window,
-    actions, canvas, div, px, prelude::*, relative, svg,
+    MouseButton, MouseDownEvent, SharedString, Subscription, Task, WeakEntity, Window,
+    actions, canvas, div, prelude::*, svg,
 };
 
 use crate::assets::Icon;
